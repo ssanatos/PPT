@@ -1,0 +1,1578 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI PowerPoint Editor v4 — Studio Edition</title>
+<style>
+  :root {
+    font-family: Inter, Pretendard, "Noto Sans KR", system-ui, -apple-system, sans-serif;
+    color: #0f172a;
+    background: #eef2f6;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+
+  /* Studio Header */
+  header {
+    background: linear-gradient(90deg, #0f172a 0%, #1e293b 65%, #1e3a8a 100%);
+    color: #f8fafc;
+    padding: 10px 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-shrink: 0;
+    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.25);
+    z-index: 20;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .brand-badge {
+    width: 32px; height: 32px; border-radius: 9px;
+    background: linear-gradient(135deg, #3b82f6, #0ea5e9);
+    display: grid; place-items: center; font-weight: 900; font-size: 14px; color: #fff;
+  }
+  .brand h1 { margin: 0; font-size: 15px; font-weight: 800; letter-spacing: -0.01em; }
+  .brand .sub { font-size: 11px; color: #cbd5e1; margin-top: 1px; }
+  .header-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .pill {
+    font-size: 10px; font-weight: 700; padding: 4px 9px; border-radius: 999px;
+    background: rgba(255,255,255,0.12); color: #e2e8f0; border: 1px solid rgba(255,255,255,0.18);
+  }
+
+  /* Buttons & Inputs */
+  button {
+    border: 0; border-radius: 8px; padding: 8px 12px; font-weight: 700;
+    cursor: pointer; background: #2563eb; color: #fff; font-size: 12px;
+    display: inline-flex; align-items: center; gap: 5px; transition: opacity 0.14s, transform 0.08s;
+  }
+  button:hover:not(:disabled) { opacity: 0.92; }
+  button:active:not(:disabled) { transform: translateY(1px); }
+  button:disabled { opacity: 0.42; cursor: not-allowed; }
+  button.secondary { background: #e2e8f0; color: #1e293b; }
+  button.emerald { background: #16a34a; color: #fff; }
+  button.ghost-light { background: rgba(255,255,255,0.14); color: #fff; border: 1px solid rgba(255,255,255,0.22); }
+  button.sm { padding: 4px 8px; font-size: 11px; border-radius: 6px; }
+
+  select, input[type=number] {
+    border: 1px solid #cbd5e1; border-radius: 7px; padding: 6px 8px;
+    font-size: 11px; background: #fff; color: #0f172a; font-family: inherit;
+  }
+  input[type=file] { display: none; }
+
+  /* Main Studio Grid */
+  .studio {
+    flex: 1;
+    display: grid;
+    grid-template-columns: var(--lw,240px) minmax(0, 1fr) var(--rw,310px);
+    grid-template-rows: minmax(0, 1fr) var(--bh,235px);
+    min-height: 0;
+  }
+
+  /* Left Sidebar: Upload + Thumbnails */
+  .sidebar {
+    grid-row: 1 / 3;
+    background: #fff;
+    border-right: 1px solid #dbe2ec;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .sidebar-top { padding: 12px; border-bottom: 1px solid #e2e8f0; }
+  .drop {
+    border: 1.5px dashed #94a3b8; border-radius: 10px; padding: 12px 8px;
+    text-align: center; background: #f8fafc; cursor: pointer; font-size: 11px; color: #475569;
+  }
+  .drop.drag { border-color: #2563eb; background: #eff6ff; }
+  .drop strong { display: block; color: #0f172a; font-size: 12px; margin-bottom: 3px; }
+  .progress { height: 4px; background: #e2e8f0; border-radius: 99px; overflow: hidden; margin-top: 8px; }
+  .bar { height: 100%; width: 0; background: #16a34a; transition: width 0.2s; }
+  .status-txt { font-size: 10px; color: #64748b; margin-top: 6px; line-height: 1.4; }
+  .thumb-list { flex: 1; overflow-y: auto; padding: 10px; }
+  .thumb-item {
+    border: 2px solid transparent; border-radius: 9px; padding: 7px; margin-bottom: 8px;
+    background: #f8fafc; cursor: pointer; transition: border-color 0.12s, background 0.12s;
+  }
+  .thumb-item:hover { border-color: #93c5fd; }
+  .thumb-item.active { border-color: #2563eb; background: #eff6ff; }
+  .thumb-head { display: flex; justify-content: space-between; align-items: center; font-size: 10px; font-weight: 800; color: #334155; margin-bottom: 4px; }
+  .thumb-tag { font-size: 9px; font-weight: 700; padding: 2px 6px; border-radius: 99px; background: #dbeafe; color: #1e40af; max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .thumb-tag.manual { background: #fef3c7; color: #92400e; }
+  .thumb-mini {
+    width: 100%; aspect-ratio: 16 / 9; background: #fff; border: 1px solid #cbd5e1;
+    border-radius: 5px; display: block; overflow: hidden;
+  }
+  .thumb-snip { font-size: 10px; color: #64748b; margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* Center Canvas */
+  .stage {
+    background: #e2e8f0;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    padding: 10px 14px;
+    gap: 8px;
+  }
+  .stage-toolbar {
+    display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
+    background: #fff; padding: 6px 10px; border-radius: 10px; border: 1px solid #cbd5e1;
+  }
+  .mode-tabs { display: inline-flex; background: #f1f5f9; padding: 3px; border-radius: 8px; gap: 2px; }
+  .mode-btn {
+    background: transparent; color: #475569; padding: 5px 10px; font-size: 11px; border-radius: 6px;
+  }
+  .mode-btn.active { background: #fff; color: #1d4ed8; box-shadow: 0 1px 3px rgba(15,23,42,0.12); }
+  .mode-btn.info-active { background: #15803d; color: #fff; }
+  .canvas-wrap {
+    flex: 1; display: grid; place-items: center; min-height: 0; overflow: hidden;
+  }
+  #preview {
+    max-width: 100%; max-height: 100%; width: 100%; height: auto; aspect-ratio: 16 / 9;
+    background: #fff; border-radius: 8px;
+    box-shadow: 0 10px 28px rgba(15, 23, 42, 0.18), 0 0 0 1px rgba(15,23,42,0.06);
+  }
+  .stage-footer {
+    font-size: 11px; color: #475569; display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  }
+
+  /* Right Inspector Panel */
+  .inspector {
+    grid-row: 1 / 3;
+    background: #fff;
+    border-left: 1px solid #dbe2ec;
+    overflow-y: auto;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .card {
+    border: 1px solid #e2e8f0; border-radius: 11px; padding: 11px; background: #f8fafc;
+  }
+  .card h3 { margin: 0 0 8px; font-size: 12px; color: #0f172a; display: flex; justify-content: space-between; align-items: center; }
+  .field { margin-bottom: 8px; }
+  .field:last-child { margin-bottom: 0; }
+  .field label { display: block; font-size: 10px; font-weight: 700; color: #475569; margin-bottom: 4px; }
+  .field select { width: 100%; }
+  .metric-row { display: flex; justify-content: space-between; font-size: 11px; padding: 4px 0; border-bottom: 1px dashed #e2e8f0; }
+  .metric-row:last-child { border-bottom: 0; }
+  .chip-list { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+  .chip { font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 6px; background: #dbeafe; color: #1e40af; }
+  .chip.struct { background: #dcfce7; color: #166534; }
+  .chip.top { background: #1d4ed8; color: #fff; }
+  .checks { display: flex; flex-direction: column; gap: 5px; font-size: 11px; color: #334155; margin-top: 6px; }
+  .checks label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+
+  /* Bottom Timeline Panel */
+  .timeline-panel {
+    background: #fff;
+    border-top: 1px solid #cbd5e1;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .tl-header {
+    padding: 7px 14px; background: #f8fafc; border-bottom: 1px solid #e2e8f0;
+    display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-shrink: 0;
+  }
+  .tl-title { font-size: 12px; font-weight: 800; color: #0f172a; display: flex; align-items: center; gap: 8px; }
+  .tl-body { flex: 1; overflow-y: auto; padding: 6px 14px 10px; }
+  .tl-row {
+    display: grid;
+    grid-template-columns: 26px 52px minmax(120px, 160px) 110px 76px 76px minmax(180px, 1fr);
+    gap: 8px;
+    align-items: center;
+    padding: 5px 6px;
+    border-bottom: 1px solid #f1f5f9;
+    font-size: 11px;
+  }
+  .tl-row:hover { background: #f8fafc; }
+  .tl-row.tl-head {
+    font-size: 10px; font-weight: 700; color: #64748b; background: #f8fafc;
+    position: sticky; top: 0; z-index: 2; border-bottom: 1px solid #cbd5e1;
+  }
+  .tl-track {
+    position: relative; height: 22px; background: #eef2f6; border-radius: 6px; overflow: hidden;
+    background-image: linear-gradient(90deg, rgba(148,163,184,0.28) 1px, transparent 1px);
+    background-size: 10% 100%;
+  }
+  .tl-bar {
+    position: absolute; top: 3px; height: 16px; border-radius: 4px;
+    background: linear-gradient(90deg, #2563eb, #3b82f6);
+    color: #fff; font-size: 9px; font-weight: 700; display: flex; align-items: center;
+    padding: 0 5px; white-space: nowrap; overflow: hidden; box-shadow: 0 1px 2px rgba(0,0,0,0.15);
+  }
+  .tl-bar.disabled { background: #cbd5e1; color: #475569; }
+  .tl-bar.fx-fly { background: linear-gradient(90deg, #0284c7, #38bdf8); }
+  .tl-bar.fx-zoom { background: linear-gradient(90deg, #7c3aed, #a78bfa); }
+  .tl-bar.fx-wipe { background: linear-gradient(90deg, #059669, #34d399); }
+  .tl-bar.fx-wheel { background: linear-gradient(90deg, #d97706, #fbbf24); }
+  .tl-bar.fx-split { background: linear-gradient(90deg, #e11d48, #fb7185); }
+  .order-btns { display: flex; gap: 2px; }
+  .order-btns button { padding: 2px 5px; font-size: 9px; background: #e2e8f0; color: #334155; border-radius: 4px; }
+  .num-inp { width: 100%; padding: 3px 5px; font-size: 11px; }
+
+  /* Live SVG Animation Keyframes */
+  @keyframes fxFade { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes fxFlyL { from { opacity: 0; transform: translateX(-160px); } to { opacity: 1; transform: translateX(0); } }
+  @keyframes fxFly { from { opacity: 0; transform: translateY(38px); } to { opacity: 1; transform: translateY(0); } }
+  @keyframes fxZoom { from { opacity: 0; transform: scale(0.55); } to { opacity: 1; transform: scale(1); } }
+  @keyframes fxWipe { from { opacity: 0; clip-path: inset(0 100% 0 0); } to { opacity: 1; clip-path: inset(0 0 0 0); } }
+  @keyframes fxWheel { from { opacity: 0; transform: rotate(-18deg) scale(0.8); } to { opacity: 1; transform: rotate(0) scale(1); } }
+  @keyframes fxSplit { from { opacity: 0; clip-path: inset(0 50% 0 50%); } to { opacity: 1; clip-path: inset(0 0 0 0); } }
+
+  .anim-node { transform-box: fill-box; transform-origin: center; }
+
+  /* Responsive */
+  @media (max-width: 760px) {
+    body { height: auto; overflow: auto; }
+    .studio { grid-template-columns: 1fr; grid-template-rows: auto; }
+    .sidebar, .inspector { grid-row: auto; border: 0; border-bottom: 1px solid #dbe2ec; max-height: none; }
+    .thumb-list { max-height: 240px; }
+    .tl-row { grid-template-columns: 26px 46px 120px 95px 62px 62px 120px; }
+  }
+  .stage{position:relative}
+  .canvas-wrap{container-type:size}
+  #preview{width:min(100cqw,177.78cqh);height:auto}
+  .split{position:absolute;z-index:5;touch-action:none}
+  .split{background:#94a3b8}.split:hover,.split:active{background:#2563eb}
+  .split.l,.split.r{top:0;bottom:0;width:10px;cursor:col-resize}
+  .split.l{left:0}.split.r{right:0}
+  .split.b{left:0;right:0;bottom:0;height:10px;cursor:row-resize}
+  @media (max-width:760px){.split{display:none}.canvas-wrap{container-type:normal}#preview{width:100%}}
+  .studio{position:relative}
+  .split.l{left:calc(var(--lw,240px) - 5px);right:auto}
+  .split.r{right:calc(var(--rw,310px) - 5px);left:auto}
+  .split.b{left:var(--lw,240px);right:var(--rw,310px);bottom:calc(var(--bh,235px) - 5px)}
+  @media (min-width:761px){
+    .sidebar{grid-column:1}
+    .stage{grid-column:2;grid-row:1}
+    .inspector{grid-column:3}
+    .timeline-panel{grid-column:2;grid-row:2}
+  }
+  .inspector .card:first-child,.field:has(#themeColor),.field:has(#exportMode),label:has(#skipTitle),.thumb-tag{display:none}
+  #preview g[data-sid] rect,#preview g[data-sid] ellipse{pointer-events:all}
+  #swatches i{cursor:pointer}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <div class="brand-badge">P4</div>
+    <div>
+      <h1>AI PowerPoint Editor v4 — Studio Edition</h1>
+      <div class="sub">원본 배치 유지 · 어울리는 색 정리 · PowerPoint/Google 공통 애니메이션</div>
+    </div>
+  </div>
+  <div class="header-actions">
+    <span class="pill" id="headerStats">0 slides</span>
+    <button type="button" class="ghost-light" id="report" disabled>분석 JSON</button>
+    <button type="button" class="emerald" id="process" disabled>⬇ 효과 적용본 다운로드</button>
+  </div>
+</header>
+
+<div class="studio">
+  <!-- LEFT SIDEBAR -->
+  <aside class="sidebar">
+    <div class="sidebar-top">
+      <div class="drop" id="drop">
+        <strong>📂 PPTX 파일 업로드</strong>
+        <div>여기에 끌어다 놓거나 클릭</div>
+      </div>
+      <input id="file" type="file" accept=".pptx,application/vnd.openxmlformats-officedocument.presentationml.presentation">
+      <div class="progress"><div class="bar" id="bar"></div></div>
+      <div class="status-txt" id="fileInfo">브라우저 내부에서만 처리됩니다 (서버 전송 없음).</div>
+    </div>
+    <div class="thumb-list" id="results"></div>
+  </aside>
+
+  <!-- CENTER STAGE -->
+  <main class="stage">
+    <div class="stage-toolbar">
+      <div class="mode-tabs" role="tablist">
+        <button type="button" class="mode-btn" data-mode="original">원본 보기</button>
+        <button type="button" class="mode-btn info-active" data-mode="infographic">✨ 적용 결과 (다운로드와 동일)</button>
+      </div>
+      <div class="row" style="display:flex;gap:6px;align-items:center;">
+        <button type="button" class="sm emerald" id="playAnim" disabled>▶ 미리보기 재생</button>
+        <button type="button" class="sm secondary" id="resetAnim" disabled>↺ 초기화</button>
+      </div>
+    </div>
+
+    <div class="canvas-wrap">
+      <svg id="preview" viewBox="0 0 1280 720" role="img" aria-label="16:9 슬라이드 미리보기">
+        <rect width="1280" height="720" fill="#ffffff"/>
+        <rect x="40" y="40" width="1200" height="640" rx="16" fill="#f8fafc" stroke="#cbd5e1" stroke-dasharray="8 6" stroke-width="2"/>
+        <text x="640" y="345" text-anchor="middle" fill="#334155" font-size="26" font-weight="700">AI PowerPoint Editor v4 Studio</text>
+        <text x="640" y="385" text-anchor="middle" fill="#64748b" font-size="16">좌측에서 PPTX 파일을 업로드하면 슬라이드 분석·인포그래픽 생성·타임라인 편집이 시작됩니다.</text>
+      </svg>
+    </div>
+
+    <div class="stage-footer">
+      <span id="previewCaption">대기 중 · 16:9 (1280×720) 캔버스</span>
+      <span id="exportStatus" style="font-weight:600;color:#1e40af;">원본 파일은 덮어쓰지 않고 사본으로 저장됩니다.</span>
+    </div>
+  </main>
+
+  <!-- RIGHT INSPECTOR -->
+  <aside class="inspector">
+    <div class="card">
+      <h3><span>1. 17개 정보 구조 분류</span><span id="confBadge" class="chip">-</span></h3>
+      <div class="field">
+        <label for="overrideSelect">정보 구조 (자동 감지 / 수동 보정)</label>
+        <select id="overrideSelect" disabled>
+          <option value="">PPTX 업로드 필요</option>
+        </select>
+      </div>
+      <div class="metric-row"><span>추천 시각 효과</span><b id="recFx" style="text-align:right;max-width:170px;">-</b></div>
+      <div class="metric-row"><span>기본 애니메이션</span><b id="recAnim">-</b></div>
+      <div class="field" style="margin-top:8px;">
+        <label>상위 3개 후보</label>
+        <div class="chip-list" id="candList"><span style="font-size:10px;color:#94a3b8;">-</span></div>
+      </div>
+      <div class="field" style="margin-top:8px;">
+        <label>매칭 근거 신호</label>
+        <div class="chip-list" id="signalList"><span style="font-size:10px;color:#94a3b8;">-</span></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>2. 인포그래픽 · 테마 설정</h3>
+      <div class="field">
+        <label for="themeColor">디자인 테마</label>
+        <select id="themeColor">
+          <option value="corporate">코퍼레이트 블루</option>
+          <option value="emerald">에메랄드 포레스트</option>
+          <option value="slate">모던 슬레이트</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="exportMode">내보내기 모드</label>
+        <select id="exportMode">
+          <option value="infographic">인포그래픽 도형으로 슬라이드 교체 + 타임라인</option>
+          <option value="preserve">원본 보존 + 타임라인 애니메이션 주입</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="scope">적용 범위</label>
+        <select id="scope">
+          <option value="all">전체 슬라이드</option>
+          <option value="selected">선택한 슬라이드만</option>
+        </select>
+      </div>
+      <div class="checks">
+        <label><input type="checkbox" id="recolor" checked> 배경에 어울리는 10색으로 색 정리</label>
+        <label><input type="checkbox" id="auto"> 자동 넘김 (글 길이에 맞춘 간격, 끄면 클릭마다)</label>
+        <input type="checkbox" id="gslides" hidden><button type="button" class="sm" id="shuffle">🎨 색 배정 다시</button><div style="font-size:11px" id="picked">미리보기에서 객체를 클릭하면 색을 바꿀 수 있어요.</div>
+        <div style="font-size:11px;display:flex;gap:8px;align-items:center"><label><input type="radio" name="part" value="box" checked> 박스색</label><label><input type="radio" name="part" value="text"> 글자색</label><label>직접 선택 <input type="color" id="free"></label></div>
+        <div id="swatches" style="display:flex;flex-wrap:wrap;gap:4px"></div>
+        <label><input type="checkbox" id="skipTitle" checked> 원본 모드: 제목 도형 제외</label>
+        <label><input type="checkbox" id="protectAnimated" checked> 원본 모드: 기존 애니메이션 보호</label>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>3. 슬라이드 객체 요약</h3>
+      <div class="metric-row"><span>전체 객체 수</span><b id="statObjs">0</b></div>
+      <div class="metric-row"><span>텍스트 박스</span><b id="statTexts">0</b></div>
+      <div class="metric-row"><span>임베디드 이미지</span><b id="statPics">0</b></div>
+      <div class="metric-row"><span>기존 애니메이션</span><b id="statTiming">-</b></div>
+      <div class="metric-row"><span>배경색</span><b id="statBg">#FFFFFF</b></div>
+    </div>
+  </aside>
+
+  <!-- BOTTOM TIMELINE EDITOR -->
+  <section class="timeline-panel">
+    <div class="tl-header">
+      <div class="tl-title">
+        <span>⏱️ 애니메이션 타임라인 편집기</span>
+        <span class="chip" id="tlSummary">0개 객체</span>
+      </div>
+      <div style="display:flex;gap:6px;align-items:center;">
+        <span style="font-size:10px;color:#64748b;">눈금: 0s ~ <b id="tlMaxSec">6s</b></span>
+        <button type="button" class="sm secondary" id="autoArrangeTl" disabled>자동 순차 정렬</button>
+      </div>
+    </div>
+    <div class="tl-body" id="timelineBody">
+      <div style="padding:18px;text-align:center;font-size:12px;color:#64748b;">
+        PPTX 파일을 업로드하면 현재 슬라이드의 애니메이션 타임라인이 여기에 표시됩니다.
+      </div>
+    </div>
+  </section>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+
+let sourceFile = null;
+let zip = null;
+let slides = [];
+let selected = 0;
+let previewMode = "infographic"; // "original" | "infographic"
+let slideSize = { cx: 12192000, cy: 6858000 };
+let blobUrls = [];
+let isPlaying = false;
+
+// =========================================================
+// 1. Themes & Native Animation Types
+// =========================================================
+const THEMES = {
+  corporate: { primary: "#1E3A8A", secondary: "#2563EB", accent: "#0EA5E9", warm: "#D97706", danger: "#DC2626", success: "#16A34A", soft: "#EFF6FF", bg: "#F8FAFC", ink: "#0F172A", muted: "#64748B", border: "#CBD5E1" },
+  emerald:   { primary: "#065F46", secondary: "#10B981", accent: "#14B8A6", warm: "#D97706", danger: "#DC2626", success: "#059669", soft: "#ECFDF5", bg: "#F8FAFC", ink: "#0F172A", muted: "#475569", border: "#A7F3D0" },
+  slate:     { primary: "#0F172A", secondary: "#334155", accent: "#6366F1", warm: "#F59E0B", danger: "#E11D48", success: "#10B981", soft: "#F1F5F9", bg: "#FFFFFF", ink: "#0F172A", muted: "#64748B", border: "#CBD5E1" }
+};
+const getTheme = () => THEMES[$("themeColor").value] || THEMES.corporate;
+
+const ANIM_OPTIONS = [
+  { val: "fade",  label: "페이드 (fade)",       pptFilter: "fade" },
+  { val: "fly",   label: "이동 (fly)",          pptFilter: "fly(bottom)" },
+  { val: "zoom",  label: "확대 (zoom)",         pptFilter: "box(out)" },
+  { val: "wipe",  label: "마스크 닦기 (wipe)",  pptFilter: "wipe(right)" },
+  { val: "wheel", label: "경로/회전 (wheel)",   pptFilter: "wheel(1)" },
+  { val: "split", label: "분할 리빌 (split)",   pptFilter: "split(inHorizontal)" }
+];
+const pptFilterFor = val => (ANIM_OPTIONS.find(a => a.val === val) || ANIM_OPTIONS[0]).pptFilter;
+
+// =========================================================
+// 2. 17 Information Structures Classification Engine
+// =========================================================
+const RULES = [
+  { id: 1, name: "열거", fx: "순차 등장, 체크 강조", defaultAnim: "fade", keywords: [
+    { re: /항목|목록|리스트|체크리스트|나열/g, w: 2.2, label: "목록·체크리스트" },
+    { re: /첫째|둘째|셋째|넷째|다섯째/g, w: 2.0, label: "서수 나열" },
+    { re: /[•·▪▸▹◦✓✔☑]/g, w: 0.7, max: 5, label: "불릿 기호" }
+  ]},
+  { id: 2, name: "분류·군집", fx: "그룹별 색상, 클러스터 등장", defaultAnim: "zoom", keywords: [
+    { re: /분류|유형|종류|범주|카테고리|군집|클러스터|taxonomy/gi, w: 2.5, label: "분류·군집" },
+    { re: /그룹|영역별|유형별|구분|세분화|매트릭스|matrix/gi, w: 1.8, label: "구분·영역" }
+  ]},
+  { id: 3, name: "랭킹·배열", fx: "순위별 이동, 카운터 바", defaultAnim: "fly", keywords: [
+    { re: /순위|랭킹|top\s?\d+|상위|하위|베스트|best/gi, w: 2.6, label: "순위·TOP" },
+    { re: /우선순위|1위|2위|3위|4위|5위|등급|점수|스코어/gi, w: 2.0, label: "등수·점수" }
+  ]},
+  { id: 4, name: "비교·대조", fx: "분할 화면, 나란한 바 드로우", defaultAnim: "fly", keywords: [
+    { re: /비교|대조|차이점?|공통점|\bvs\.?\b|versus/gi, w: 2.6, label: "비교·VS" },
+    { re: /반면|달리|기존\s?대비|전후|before|after|AS-IS|TO-BE/gi, w: 2.2, label: "대조·전후" }
+  ]},
+  { id: 5, name: "상관·공존", fx: "산점도 노드, 연결선", defaultAnim: "zoom", keywords: [
+    { re: /상관관계?|연관성?|correlation|공존|동반/gi, w: 2.7, label: "상관·공존" },
+    { re: /함께|상호작용|연결|시너지|비례|반비례/g, w: 1.6, label: "관계·비례" }
+  ]},
+  { id: 6, name: "트레이드오프", fx: "양방향 이동, 균형 비교", defaultAnim: "split", keywords: [
+    { re: /trade.?off|트레이드.?오프|상충|딜레마|균형/gi, w: 2.8, label: "트레이드오프" },
+    { re: /장단점|득과\s?실|양날의|비용.*속도|속도.*품질/g, w: 2.2, label: "상충 쌍" }
+  ]},
+  { id: 7, name: "순서·절차", fx: "마스크 드로잉, 순차 점등", defaultAnim: "wipe", keywords: [
+    { re: /단계|절차|순서|프로세스|과정|워크플로우|step\s?\d/gi, w: 2.4, label: "단계·프로세스" },
+    { re: /먼저|다음|이후|최종|순차적/g, w: 1.5, label: "진행 접속어" },
+    { re: /[→➔➡➜➤►▶]/g, w: 0.9, max: 4, label: "화살표 기호" }
+  ]},
+  { id: 8, name: "연대기·추세", fx: "타임라인 드로잉, 막대 성장", defaultAnim: "wipe", keywords: [
+    { re: /연대기|타임라인|timeline|연혁|추세|트렌드|trend/gi, w: 2.5, label: "타임라인·추세" },
+    { re: /월별|분기별?|연도별?|증가|감소|성장|하락|추이/g, w: 1.8, label: "시계열 변화" },
+    { re: /\b(?:19|20)\d{2}\s?년?\b/g, w: 0.9, max: 5, label: "연도 표기" }
+  ]},
+  { id: 9, name: "주기·순환", fx: "순환 회전 마스크, 반복 점등", defaultAnim: "wheel", keywords: [
+    { re: /순환|주기|반복|피드백|루프|loop|cycle|lifecycle/gi, w: 2.8, label: "순환·루프" },
+    { re: /선순환|악순환|PDCA|지속적\s?개선/gi, w: 2.5, label: "선순환·PDCA" }
+  ]},
+  { id: 10, name: "원인-결과", fx: "리더 라인, 인과 흐름", defaultAnim: "wipe", keywords: [
+    { re: /원인|결과|인과|cause|effect|파급효과/gi, w: 2.6, label: "원인-결과" },
+    { re: /때문에|따라서|초래|유발|기인|영향|효과/g, w: 1.5, label: "인과 접속어" }
+  ]},
+  { id: 11, name: "조건-분기", fx: "분기 노드, 경로 하이라이트", defaultAnim: "split", keywords: [
+    { re: /만약|조건|분기|여부|판정|예외|decision/gi, w: 2.5, label: "조건·분기" },
+    { re: /\bif\b|\bthen\b|\belse\b|yes\s*\/\s*no|시나리오/gi, w: 2.4, label: "IF/YES/NO" }
+  ]},
+  { id: 12, name: "근거-주장", fx: "수치 강조, 근거 카드", defaultAnim: "zoom", keywords: [
+    { re: /근거|증거|출처|주장|결론|인사이트|시사점/g, w: 2.4, label: "근거·주장" },
+    { re: /통계|조사|설문|데이터|수치|benchmark/gi, w: 1.9, label: "데이터·검증" },
+    { re: /\d+(?:\.\d+)?%/g, w: 0.8, max: 5, label: "백분율 수치" }
+  ]},
+  { id: 13, name: "반전·전복", fx: "분할 리빌, 색상 대비", defaultAnim: "split", keywords: [
+    { re: /반전|역설|통념|오해|착각|전복|아이러니/g, w: 2.8, label: "반전·통념" },
+    { re: /실제로는|예상과\s?달리|진실은|myth|fact/gi, w: 2.2, label: "진실·반전" }
+  ]},
+  { id: 14, name: "병목·임계", fx: "병목 확대, 임계점 강조", defaultAnim: "zoom", keywords: [
+    { re: /병목|임계|티핑.?포인트|전환점|한계|지연|제약|bottleneck/gi, w: 2.8, label: "병목·임계" },
+    { re: /80\/20|파레토|포화|과부하|정체|리스크/gi, w: 2.0, label: "포화·리스크" }
+  ]},
+  { id: 15, name: "해부·분해", fx: "레이어 분리, 적층 등장", defaultAnim: "fly", keywords: [
+    { re: /해부|분해|구조|구성요소|레이어|단면|아키텍처|breakdown/gi, w: 2.6, label: "해부·아키텍처" },
+    { re: /구성|비율|비중|원가|내부|layer|stack|모듈/gi, w: 1.7, label: "레이어·모듈" }
+  ]},
+  { id: 16, name: "위치·분포", fx: "지도 마커, 분포 확대", defaultAnim: "zoom", keywords: [
+    { re: /위치|지역|지도|분포|동선|거리|커버리지|공간|geo|권역/gi, w: 2.5, label: "위치·지도" },
+    { re: /전국|글로벌|수도권|국내|해외|거점/g, w: 1.7, label: "거점·권역" }
+  ]},
+  { id: 17, name: "규모 환산", fx: "스케일 확대, 크기 비교", defaultAnim: "zoom", keywords: [
+    { re: /규모|면적|환산|체감|축구장|여의도|크기|배에\s?달|볼륨/g, w: 2.6, label: "규모·체감 환산" },
+    { re: /\b(?:km|㎡|m²|억|조|만\s?명)\b/gi, w: 1.1, max: 4, label: "규모 단위" }
+  ]}
+];
+
+function classify(text, shapes) {
+  const bulletCount = (text.match(/[•·▪▸▹◦✓✔☑]/g) || []).length;
+  const arrowCount = (text.match(/[→➔➡➜➤►▶]/g) || []).length;
+  const uniqueYears = new Set(text.match(/\b(?:19|20)\d{2}\b/g) || []).size;
+  const lines = shapes.filter(s => s.type === "cxnSp").length;
+  const hasTable = shapes.some(s => s.subType === "table");
+  const hasChart = shapes.some(s => s.subType === "chart");
+  const numCount = (text.match(/\d+(?:[.,]\d+)?%?/g) || []).length;
+  const numDensity = text.length > 0 ? (numCount * 100) / text.length : 0;
+
+  const scored = RULES.map(rule => {
+    let score = 0;
+    const kwHits = [];
+    const stHits = [];
+    for (const kw of rule.keywords) {
+      const m = text.match(new RegExp(kw.re.source, kw.re.flags));
+      if (m && m.length) {
+        score += (kw.max ? Math.min(m.length, kw.max) : m.length) * kw.w;
+        kwHits.push(`${kw.label}(${m.length})`);
+      }
+    }
+    if (rule.id === 1 && bulletCount >= 3) { score += 2.2; stHits.push(`불릿(${bulletCount})`); }
+    if (rule.id === 4 && hasTable) { score += 2.2; stHits.push("비교 표"); }
+    if (rule.id === 5 && lines >= 2) { score += 1.5; stHits.push(`연결선(${lines})`); }
+    if (rule.id === 7 && arrowCount >= 2) { score += 2.0; stHits.push(`화살표(${arrowCount})`); }
+    if (rule.id === 8 && uniqueYears >= 2) { score += 2.8; stHits.push(`연도(${uniqueYears}종)`); }
+    if (rule.id === 8 && hasChart) { score += 2.0; stHits.push("차트 포함"); }
+    if (rule.id === 12 && numDensity >= 3.0) { score += 1.8; stHits.push(`수치 밀도(${numDensity.toFixed(1)})`); }
+    return { ...rule, score: Number(score.toFixed(2)), kwHits, stHits };
+  }).sort((a, b) => b.score - a.score);
+
+  const best = scored[0], second = scored[1];
+  const total = scored.filter(x => x.score > 0).reduce((a, x) => a + x.score, 0);
+  let conf = 22;
+  if (best.score > 0 && total > 0) {
+    const share = best.score / total;
+    const strength = Math.min(1, best.score / 5.5);
+    const margin = Math.max(0, (best.score - (second?.score || 0)) / best.score);
+    conf = Math.round(Math.min(98, Math.max(25, share * 42 + strength * 40 + margin * 18)));
+  }
+  return {
+    id: best.score > 0 ? best.id : 1,
+    name: best.score > 0 ? best.name : "열거",
+    score: best.score,
+    confidence: conf,
+    fx: best.fx,
+    defaultAnim: best.defaultAnim,
+    kwHits: best.kwHits,
+    stHits: best.stHits,
+    alternatives: scored.filter(x => x.score > 0).slice(0, 3)
+  };
+}
+
+// =========================================================
+// 3. Infographic Layout Generator (17 Polished Structures)
+// =========================================================
+function getEffectiveCategory(s) { return s.overrideCategory || s.cls.name; }
+function getEffectiveRule(s) { return RULES.find(r => r.name === getEffectiveCategory(s)) || RULES[0]; }
+
+const FONT='"Malgun Gothic","맑은 고딕",Pretendard,"Noto Sans KR",sans-serif';
+const mctx=document.createElement("canvas").getContext("2d");
+function wrapLines(text,maxW,fs,bold){
+  mctx.font=`${bold?700:400} ${fs}px ${FONT}`;
+  const fits=t=>mctx.measureText(t).width<=maxW, out=[];
+  for(const para of String(text||"").split("\n")){
+    let cur="";
+    for(const word of para.split(/\s+/).filter(Boolean)){
+      const next=cur?cur+" "+word:word;
+      if(fits(next)){cur=next;continue;}
+      if(cur)out.push(cur);
+      cur="";
+      for(const ch of word){ if(cur&&!fits(cur+ch)){out.push(cur);cur="";} cur+=ch; }
+    }
+    out.push(cur);
+  }
+  return out;
+}
+function fitText(text,w,h,max,min,bold){
+  let fs=max,lines;
+  for(;;fs--){
+    lines=wrapLines(text,w,fs,bold);
+    const ok=lines.length*fs*1.3<=h;
+    if(ok||fs<=min)return{fs,lines,ok};
+  }
+}
+function extractSlideContent(slide,idx){
+  const ts=slide.shapes.filter(x=>x.hasText&&!/^\d{1,3}$/.test(x.text));
+  const t=ts.find(x=>x.ph==="title"||x.ph==="ctrTitle")||ts.slice().sort((a,b)=>b.fontSize-a.fontSize)[0];
+  const items=ts.filter(x=>x!==t).sort((a,b)=>a.geom.y-b.geom.y||a.geom.x-b.geom.x)
+    .flatMap(x=>x.lines.length?x.lines:[x.text])
+    .map(v=>v.replace(/^[•·▪▸▹◦✓✔☑\-–]\s*/,"").trim()).filter(Boolean);
+  return{title:t?.text||`슬라이드 ${idx+1}`,items};
+}
+function buildInfographicModel(slide,idx){
+  const rule=getEffectiveRule(slide),{title,items}=extractSlideContent(slide,idx),th=getTheme();
+  const nodes=[]; let nid=2, overflow=items.length>8;
+  const add=n=>{
+    const node={id:String(nid++),kind:"rect",x:0,y:0,w:100,h:50,fill:"none",stroke:"none",strokeW:1,text:"",textColor:th.ink,fontSize:20,bold:false,align:"ctr",shadow:false,animGroup:0,label:"",...n};
+    if(node.text){
+      const f=fitText(node.text,node.w-36,node.h-8,node.fontSize,node.min||14,node.bold);
+      node.fontSize=f.fs; node.lines=f.lines; if(!f.ok)overflow=true;
+    }
+    nodes.push(node);
+  };
+  const card=(x,y,w,h,g)=>add({kind:"roundRect",x,y,w,h,fill:"#FFFFFF",stroke:"#E2E8F0",shadow:true,animGroup:g,label:items[g-1]?.slice(0,20)});
+  const num=(x,y,i,g)=>add({kind:"ellipse",x,y,w:44,h:44,fill:th.primary,text:String(i+1).padStart(2,"0"),textColor:"#FFFFFF",fontSize:15,min:12,bold:true,animGroup:g});
+  add({w:1280,h:720,fill:"#FFFFFF",animGroup:-1});
+  const n=items.length;
+  if(!n){
+    add({x:80,y:200,w:1120,h:260,text:title,fontSize:54,min:28,bold:true,animGroup:1,label:"제목"});
+    add({x:590,y:490,w:100,h:5,fill:th.secondary,animGroup:-1});
+    return withMedia(slide,{rule,nodes,overflow});
+  }
+  add({x:64,y:52,w:8,h:64,fill:th.secondary,animGroup:-1});
+  add({x:76,y:40,w:1140,h:90,text:title,fontSize:36,min:22,bold:true,align:"l",label:"제목"});
+  const id=rule.id, X=80, Y=170, W=1120, H=490, G=24;
+  if([4,6,10,11,13].includes(id)&&n>=2&&n%2===0){
+    const half=n/2,cw=(W-G)/2;
+    [0,1].forEach(c=>{
+      const x=X+c*(cw+G),g=c+1;
+      card(x,Y,cw,H,g);
+      add({x:x+32,y:Y+28,w:56,h:5,fill:c?th.primary:th.secondary,animGroup:g});
+      const rh=(H-80)/half;
+      items.slice(c*half,(c+1)*half).forEach((t,i)=>add({x:x+16,y:Y+56+i*rh,w:cw-32,h:rh-8,text:t,fontSize:26,align:"l",animGroup:g}));
+    });
+  }else if([7,8,9].includes(id)&&n>=2&&n<=5){
+    const cw=(W-G*(n-1))/n;
+    add({kind:"line",x:X+cw/2,y:Y+52,w:W-cw,h:0,stroke:th.border,strokeW:2,animGroup:-1});
+    items.forEach((t,i)=>{
+      const x=X+i*(cw+G);
+      num(x+cw/2-22,Y+30,i,i+1);
+      card(x,Y+108,cw,330,i+1);
+      add({x,y:Y+124,w:cw,h:298,text:t,fontSize:24,animGroup:i+1});
+    });
+  }else if(n>=2&&n<=6){
+    const claim=id===12&&n<=4, rest=claim?items.slice(1):items;
+    let y0=Y,h0=H;
+    if(claim){
+      add({kind:"roundRect",x:X,y:Y,w:W,h:170,fill:th.primary,text:items[0],textColor:"#FFFFFF",fontSize:30,bold:true,animGroup:1,label:"핵심"});
+      y0=Y+194; h0=H-194;
+    }
+    const cols=rest.length<=3?rest.length:(rest.length===4?2:3), rows=Math.ceil(rest.length/cols);
+    const cw=(W-G*(cols-1))/cols, ch=(h0-G*(rows-1))/rows;
+    rest.forEach((t,i)=>{
+      const x=X+(i%cols)*(cw+G), y=y0+Math.floor(i/cols)*(ch+G), g=i+(claim?2:1);
+      card(x,y,cw,ch,g);
+      num(x+24,y+22,i,g);
+      add({x:x+8,y:y+76,w:cw-16,h:ch-88,text:t,fontSize:24,align:"l",animGroup:g});
+    });
+  }else{
+    const shown=items.slice(0,8), rh=Math.min(110,H/shown.length);
+    shown.forEach((t,i)=>{
+      const y=Y+i*rh;
+      card(X,y,W,rh-10,i+1);
+      num(X+20,y+(rh-10)/2-22,i,i+1);
+      add({x:X+80,y,w:W-96,h:rh-10,text:t,fontSize:24,min:13,align:"l",animGroup:i+1});
+    });
+  }
+  return withMedia(slide,{rule,nodes,overflow});
+}
+function withMedia(s,m){
+  const area=x=>x.geom.cx*x.geom.cy/(slideSize.cx*slideSize.cy);
+  const pics=s.shapes.filter(x=>x.type==="pic"), main=pics.filter(x=>area(x)>=0.03&&area(x)<0.8);
+  let nid=Math.max(1,...s.shapes.map(x=>+x.id||0))+1;
+  m.nodes.forEach(n=>n.id=String(nid++));
+  if(main.length)m.nodes.forEach(n=>{ if(n.animGroup<0&&n.w===1280)return; n.x=40+n.x*0.6; n.w*=0.6;
+    if(n.text){const f=fitText(n.text,n.w-36,n.h-8,n.fontSize,12,n.bold);n.fontSize=f.fs;n.lines=f.lines;if(!f.ok)m.overflow=true;} });
+  const sx=1280/slideSize.cx, sy=720/slideSize.cy, rows=main.length;
+  pics.forEach(pic=>{
+    let x=pic.geom.x*sx,y=pic.geom.y*sy,w=pic.geom.cx*sx,h=pic.geom.cy*sy,g=-1;
+    const i=main.indexOf(pic);
+    if(i>=0){const bh=(490-16*(rows-1))/rows, r=Math.min(400/(w||1),bh/(h||1));
+      w*=r;h*=r;x=816+(400-w)/2;y=170+i*(bh+16)+(bh-h)/2;g=1;}
+    const node={id:pic.id,kind:"media",x,y,w,h,src:pic.imageUrl,el:pic.el,animGroup:g,label:"이미지",text:""};
+    if(area(pic)>=0.8)m.nodes.splice(1,0,node); else m.nodes.push(node);
+  });
+  return m;
+}
+function mediaXml(n){
+  const el=n.el.cloneNode(true), ns="http://schemas.openxmlformats.org/drawingml/2006/main";
+  const spPr=directChild(el,"spPr"); let xf=directChild(spPr,"xfrm");
+  if(!xf){xf=el.ownerDocument.createElementNS(ns,"a:xfrm");spPr.prepend(xf);}
+  xf.textContent="";
+  [["a:off",{x:pxToEmuX(n.x),y:pxToEmuY(n.y)}],["a:ext",{cx:pxToEmuX(n.w),cy:pxToEmuY(n.h)}]].forEach(([t,at])=>{
+    const e=el.ownerDocument.createElementNS(ns,t);Object.entries(at).forEach(([k,v])=>e.setAttribute(k,v));xf.append(e);});
+  return new XMLSerializer().serializeToString(el);
+}
+function blockReason(s,m){
+  if(s.shapes.some(x=>x.type==="graphicFrame"))return"표·차트는 원본 배치를 유지하고 효과만 적용";
+  if(m.overflow)return"글이 많아 원본 배치를 유지하고 효과만 적용";
+  return"";
+}
+
+// =========================================================
+// 4. Timeline Model Builder (Per-slide Editable)
+// =========================================================
+function modeFor(slide, idx, mode) {
+  return mode === "infographic" && !blockReason(slide, buildInfographicModel(slide, idx)) ? "infographic" : "original";
+}
+function ensureTimeline(slide, idx, mode = previewMode) {
+  if (!slide.timeline) slide.timeline = { original: null, infographic: null };
+  const rule = getEffectiveRule(slide);
+
+  if (modeFor(slide, idx, mode) === "infographic") {
+    const model = buildInfographicModel(slide, idx);
+    const key = rule.id + ":" + $("themeColor").value;
+    if (!slide.timeline.infographic || slide.timeline.infoKey !== key) {
+      slide.timeline.infoKey = key;
+      const groups = [...new Set(model.nodes.filter(n => n.animGroup > 0).map(n => n.animGroup))].sort((a, b) => a - b);
+      slide.timeline.infographic = groups.map((g, i) => {
+        const rep = model.nodes.find(n => n.animGroup === g && n.label) || model.nodes.find(n => n.animGroup === g);
+        return {
+          key: `grp:${g}`,
+          targetIds: model.nodes.filter(n => n.animGroup === g).map(n => n.id),
+          label: rep?.label || `그룹 ${g}`,
+          enabled: true,
+          anim: rule.defaultAnim,
+          delay: Number((i * 0.45).toFixed(2)),
+          duration: 0.65
+        };
+      });
+    }
+    return slide.timeline.infographic;
+  } else {
+    if (!slide.timeline.original) {
+      let targets = slide.shapes.filter(x => x.hasText || x.type === "pic");
+      if ($("skipTitle")?.checked) targets = targets.filter(x => !x.isTitle);
+      slide.timeline.original = targets.map((sh, i) => ({
+        key: `sp:${sh.id}`,
+        targetIds: [sh.id],
+        label: (sh.text || sh.name || `객체 ${sh.id}`).slice(0, 22),
+        enabled: true,
+        anim: rule.defaultAnim,
+        delay: Number((i * 0.4).toFixed(2)),
+        duration: 0.6
+      }));
+    }
+    return slide.timeline.original;
+  }
+}
+
+// =========================================================
+// 5. XML Parsing (JSZip)
+// =========================================================
+function xml(s) { return new DOMParser().parseFromString(s, "application/xml"); }
+function getText(n) { return [...n.getElementsByTagNameNS("*", "t")].map(x => x.textContent).join(" ").replace(/\s+/g, " ").trim(); }
+const SCHEME_MAP = { accent1: "#4472C4", accent2: "#ED7D31", accent3: "#A5A5A5", accent4: "#FFC000", accent5: "#5B9BD5", accent6: "#70AD47", dk1: "#172033", dk2: "#44546A", lt1: "#FFFFFF", lt2: "#E7E6E6", bg1: "#FFFFFF", bg2: "#F1F5F9", tx1: "#172033", tx2: "#44546A" };
+function parseColor(container, fallback = null) {
+  if (!container) return fallback;
+  const srgb = container.getElementsByTagNameNS("*", "srgbClr")[0];
+  if (srgb?.getAttribute("val")) return "#" + srgb.getAttribute("val");
+  const sch = container.getElementsByTagNameNS("*", "schemeClr")[0];
+  if (sch?.getAttribute("val")) return SCHEME_MAP[sch.getAttribute("val")] || fallback;
+  return fallback;
+}
+function directChild(node, localName) {
+  for (const ch of node.children) if (ch.localName === localName) return ch;
+  return null;
+}
+function getSlideBg(doc) {
+  const bg = doc.getElementsByTagNameNS("*", "bg")[0];
+  const bgPr = bg?.getElementsByTagNameNS("*", "bgPr")[0];
+  return parseColor(bgPr?.getElementsByTagNameNS("*", "solidFill")[0], "#FFFFFF");
+}
+function parseParagraphs(txBody) {
+  if (!txBody) return { lines: [], align: "l", textColor: "#0f172a", fontSize: 16 };
+  const lines = []; let align = "l", textColor = "#0f172a", maxFont = 0;
+  for (const p of [...txBody.getElementsByTagNameNS("*", "p")]) {
+    const pPr = directChild(p, "pPr");
+    if (pPr?.getAttribute("algn")) align = pPr.getAttribute("algn");
+    const t = [...p.getElementsByTagNameNS("*", "t")].map(x => x.textContent).join("").trim();
+    if (t) lines.push(t);
+    for (const rPr of [...p.getElementsByTagNameNS("*", "rPr"), ...p.getElementsByTagNameNS("*", "defRPr")]) {
+      const sz = Number(rPr.getAttribute("sz") || 0);
+      if (sz > maxFont) maxFont = sz;
+      const sf = directChild(rPr, "solidFill");
+      if (sf) textColor = parseColor(sf, textColor);
+    }
+  }
+  return { lines, align, textColor, fontSize: maxFont > 0 ? maxFont / 100 : 16 };
+}
+function resolveMedia(slidePath, target) {
+  if (!target) return null;
+  if (target.startsWith("/")) return target.slice(1);
+  const c = target.replace(/^(\.\.\/)+/, "");
+  return c.startsWith("media/") ? "ppt/" + c : slidePath.split("/").slice(0, -1).join("/") + "/" + c;
+}
+async function parseRels(slidePath) {
+  const rf = zip.file(`ppt/slides/_rels/${slidePath.split("/").pop()}.rels`);
+  const map = {};
+  if (!rf) return map;
+  const doc = xml(await rf.async("string"));
+  for (const r of [...doc.getElementsByTagNameNS("*", "Relationship")]) {
+    if ((r.getAttribute("Type") || "").includes("/image")) {
+      const mf = zip.file(resolveMedia(slidePath, r.getAttribute("Target") || ""));
+      if (mf) {
+        const u = URL.createObjectURL(await mf.async("blob"));
+        blobUrls.push(u);
+        map[r.getAttribute("Id")] = u;
+      }
+    }
+  }
+  return map;
+}
+function applyTx(g, tx) {
+  return { x: tx.x + (g.x - tx.chX) * tx.sx, y: tx.y + (g.y - tx.chY) * tx.sy, cx: g.cx * tx.sx, cy: g.cy * tx.sy };
+}
+function parseSpTree(container, mediaMap, tx, out) {
+  for (const n of [...container.children]) {
+    if (n.localName === "grpSp") {
+      const xfrm = directChild(directChild(n, "grpSpPr") || n, "xfrm");
+      const off = xfrm && directChild(xfrm, "off"), ext = xfrm && directChild(xfrm, "ext");
+      const chOff = xfrm && directChild(xfrm, "chOff"), chExt = xfrm && directChild(xfrm, "chExt");
+      let nextTx = tx;
+      if (off && ext && chOff && chExt) {
+        const gCx = Number(ext.getAttribute("cx") || 1), gCy = Number(ext.getAttribute("cy") || 1);
+        const cCx = Number(chExt.getAttribute("cx") || gCx || 1), cCy = Number(chExt.getAttribute("cy") || gCy || 1);
+        nextTx = { x: tx.x + (Number(off.getAttribute("x") || 0) - tx.chX) * tx.sx, y: tx.y + (Number(off.getAttribute("y") || 0) - tx.chY) * tx.sy, chX: Number(chOff.getAttribute("x") || 0), chY: Number(chOff.getAttribute("y") || 0), sx: tx.sx * (cCx ? gCx / cCx : 1), sy: tx.sy * (cCy ? gCy / cCy : 1) };
+      }
+      parseSpTree(n, mediaMap, nextTx, out);
+      continue;
+    }
+    if (!["sp", "graphicFrame", "pic", "cxnSp"].includes(n.localName)) continue;
+    const nv = n.getElementsByTagNameNS("*", "cNvPr")[0]; if (!nv) continue;
+    const spPr = directChild(n, "spPr");
+    const xfrm = (spPr && directChild(spPr, "xfrm")) || n.getElementsByTagNameNS("*", "xfrm")[0];
+    const off = xfrm && directChild(xfrm, "off"), ext = xfrm && directChild(xfrm, "ext");
+    const geom = applyTx({ x: Number(off?.getAttribute("x") || 0), y: Number(off?.getAttribute("y") || 0), cx: Number(ext?.getAttribute("cx") || 0), cy: Number(ext?.getAttribute("cy") || 0) }, tx);
+    const shapeKind = directChild(spPr || n, "prstGeom")?.getAttribute("prst") || (n.localName === "cxnSp" ? "line" : "rect");
+    let subType = n.localName;
+    if (n.localName === "graphicFrame") {
+      if (n.getElementsByTagNameNS("*", "tbl").length) subType = "table";
+      else if (n.getElementsByTagNameNS("*", "chart").length) subType = "chart";
+    }
+    let imageUrl = null;
+    if (n.localName === "pic") {
+      const blip = n.getElementsByTagNameNS("*", "blip")[0];
+      const embed = blip?.getAttribute("r:embed") || blip?.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships", "embed");
+      if (embed && mediaMap[embed]) imageUrl = mediaMap[embed];
+    }
+    const noFill = spPr && directChild(spPr, "noFill");
+    const fill = (!noFill && spPr && parseColor(directChild(spPr, "solidFill"), null)) || (n.localName === "pic" ? "#e2e8f0" : "none");
+    const ln = spPr && directChild(spPr, "ln");
+    const stroke = (ln && !directChild(ln, "noFill")) ? parseColor(directChild(ln, "solidFill"), "#94a3b8") : (n.localName === "cxnSp" ? "#64748b" : "none");
+    const pt = parseParagraphs(directChild(n, "txBody"));
+    const fullText = getText(n);
+    out.push({ el: n, ph: n.getElementsByTagNameNS("*", "ph")[0]?.getAttribute("type"), id: nv.getAttribute("id"), name: nv.getAttribute("name") || "", text: fullText, lines: pt.lines, align: pt.align, textColor: pt.textColor, fontSize: pt.fontSize, type: n.localName, subType, shapeKind, geom, fill, stroke, imageUrl, hasText: !!fullText, isTitle: false });
+  }
+}
+
+async function analyze(file) {
+  if (!window.JSZip) throw Error("JSZip를 불러오지 못했습니다. 인터넷 연결을 확인하세요.");
+  blobUrls.forEach(u => URL.revokeObjectURL(u)); blobUrls = [];
+  sourceFile = file; slides = []; selected = 0; isPlaying = false;
+  $("process").disabled = true; $("report").disabled = true; $("playAnim").disabled = true; $("resetAnim").disabled = true; $("autoArrangeTl").disabled = true;
+  $("fileInfo").textContent = "PPTX 분석 중…"; $("bar").style.width = "10%";
+
+  zip = await JSZip.loadAsync(file);
+  const pres = zip.file("ppt/presentation.xml");
+  if (pres) {
+    const sz = xml(await pres.async("string")).getElementsByTagNameNS("*", "sldSz")[0];
+    if (sz) slideSize = { cx: Number(sz.getAttribute("cx")), cy: Number(sz.getAttribute("cy")) };
+  }
+  const names = Object.keys(zip.files)
+    .filter(n => /^ppt\/slides\/slide\d+\.xml$/.test(n))
+    .sort((a, b) => Number(a.match(/slide(\d+)/)[1]) - Number(b.match(/slide(\d+)/)[1]));
+  if (!names.length) throw Error("슬라이드 XML을 찾지 못했습니다.");
+
+  for (let i = 0; i < names.length; i++) {
+    const raw = await zip.file(names[i]).async("string");
+    const doc = xml(raw);
+    const bgColor = getSlideBg(doc);
+    const mediaMap = await parseRels(names[i]);
+    const tree = doc.getElementsByTagNameNS("*", "spTree")[0];
+    const shapes = [];
+    if (tree) parseSpTree(tree, mediaMap, { x: 0, y: 0, chX: 0, chY: 0, sx: 1, sy: 1 }, shapes);
+    const ts = shapes.filter(s => s.hasText);
+    if (ts.length) ts.slice().sort((a, b) => b.fontSize - a.fontSize)[0].isTitle = true;
+    const text = ts.map(s => s.text).join(" ");
+    const cls = classify(text, shapes);
+    const timing = /<p:timing\b/.test(raw);
+    slides.push({ path: names[i], raw, bgColor, shapes, text, cls, overrideCategory: null, timing, timeline: null });
+    $("bar").style.width = `${10 + Math.round((i + 1) / names.length * 88)}%`;
+  }
+
+  $("bar").style.width = "100%";
+  $("fileInfo").textContent = `완료: ${file.name}`;
+  $("headerStats").textContent = `${slides.length} slides`;
+  $("overrideSelect").disabled = false;
+  $("process").disabled = false; $("report").disabled = false; $("playAnim").disabled = false; $("resetAnim").disabled = false; $("autoArrangeTl").disabled = false;
+  populateOverrideSelect();
+  renderThumbnails();
+  renderAll();
+}
+
+function populateOverrideSelect() {
+  const sel = $("overrideSelect");
+  sel.innerHTML = `<option value="">자동 분류 사용</option>` + RULES.map(r => `<option value="${r.name}">${r.id}. ${r.name}</option>`).join("");
+}
+
+// =========================================================
+// 6. SVG Rendering & Live Timeline Animation Playback
+// =========================================================
+function getAnimStyleForId(id, tlItems) {
+  if (!isPlaying || !tlItems) return "";
+  const item = tlItems.find(it => it.enabled && it.targetIds.includes(id));
+  if (!item || ["wipe","wheel","split"].includes(item.anim)) return "";
+  const kf = { fade: "fxFade", fly: "fxFly", flyL: "fxFlyL", zoom: "fxZoom", wipe: "fxWipe", wheel: "fxWheel", split: "fxSplit" }[item.anim] || "fxFade";
+  return `animation: ${kf} ${item.duration}s cubic-bezier(.22,.61,.36,1) ${item.delay}s both;`;
+}
+
+function renderSvgPreview(svg, s, idx, tlItems) {
+  tlItems = compat(tlItems);
+  drawSlide(svg, s, idx, tlItems);
+  if (isPlaying) playMasks(svg, tlItems);
+}
+function maskPath(anim,p,x,y,w,h){
+  const rect=(a,b)=>`M${a} ${y}h${b}v${h}h${-b}Z`;
+  if(anim==="wipe")return rect(x,w*p);
+  if(anim==="split")return rect(x,w*p/2)+rect(x+w-w*p/2,w*p/2);
+  const cx=x+w/2,cy=y+h/2,R=Math.hypot(w,h)/2+2,a=Math.min(p,.9999)*2*Math.PI;
+  return`M${cx} ${cy}V${cy-R}A${R} ${R} 0 ${a>Math.PI?1:0} 1 ${cx+R*Math.sin(a)} ${cy-R*Math.cos(a)}Z`;
+}
+function playMasks(svg,tlItems){
+  const ns="http://www.w3.org/2000/svg", list=[];
+  svg.querySelectorAll("g[data-sid]").forEach((g,i)=>{
+    const it=(tlItems||[]).find(t=>t.enabled&&t.targetIds.includes(g.dataset.sid));
+    if(!it||!["wipe","wheel","split"].includes(it.anim))return;
+    const bb=g.getBBox(), clip=document.createElementNS(ns,"clipPath"), path=document.createElementNS(ns,"path");
+    clip.id=`mask${i}`; clip.setAttribute("clipPathUnits","userSpaceOnUse"); clip.append(path); svg.append(clip);
+    g.setAttribute("clip-path",`url(#mask${i})`);
+    list.push({g,path,it,box:[bb.x-6,bb.y-6,bb.width+12,bb.height+12]});
+  });
+  const start=performance.now();
+  const tick=now=>{
+    let busy=false;
+    list.forEach(({g,path,it,box})=>{
+      if(!g.isConnected)return;
+      const p=Math.max(0,Math.min(1,((now-start)/1000-it.delay)/it.duration));
+      path.setAttribute("d",p?maskPath(it.anim,p,...box):"");
+      if(p<1)busy=true; else g.removeAttribute("clip-path");
+    });
+    if(busy)requestAnimationFrame(tick);
+  };
+  tick(start);
+}
+function drawSlide(svg, s, idx, tlItems) {
+  const ns = "http://www.w3.org/2000/svg";
+  svg.innerHTML = `<defs><filter id="softShadow" x="-10%" y="-10%" width="125%" height="125%"><feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#0f172a" flood-opacity="0.10"/></filter></defs>`;
+
+  if (modeFor(s, idx, previewMode) === "infographic") {
+    const model = buildInfographicModel(s, idx);
+    model.nodes.forEach(n => {
+      const g = document.createElementNS(ns, "g");
+      g.setAttribute("class", "anim-node");
+      g.dataset.sid = n.id; const st = getAnimStyleForId(n.id, tlItems);
+      if (st) g.setAttribute("style", st);
+      if (n.kind === "media") {
+        const im=document.createElementNS(ns,n.src?"image":"rect");
+        Object.entries({x:n.x,y:n.y,width:n.w,height:n.h,...(n.src?{href:n.src}:{fill:"#E2E8F0"})}).forEach(([k,v])=>im.setAttribute(k,v));
+        g.append(im); svg.append(g); return;
+      }
+      let el;
+      if (n.kind === "ellipse") {
+        el = document.createElementNS(ns, "ellipse");
+        Object.entries({ cx: n.x + n.w / 2, cy: n.y + n.h / 2, rx: n.w / 2, ry: n.h / 2 }).forEach(([k, v]) => el.setAttribute(k, v));
+      } else if (n.kind === "diamond") {
+        el = document.createElementNS(ns, "polygon");
+        el.setAttribute("points", `${n.x + n.w / 2},${n.y} ${n.x + n.w},${n.y + n.h / 2} ${n.x + n.w / 2},${n.y + n.h} ${n.x},${n.y + n.h / 2}`);
+      } else if (n.kind === "chevron") {
+        el = document.createElementNS(ns, "polygon");
+        const k = 28;
+        el.setAttribute("points", `${n.x},${n.y} ${n.x + n.w - k},${n.y} ${n.x + n.w},${n.y + n.h / 2} ${n.x + n.w - k},${n.y + n.h} ${n.x},${n.y + n.h} ${n.x + k},${n.y + n.h / 2}`);
+      } else if (n.kind === "line") {
+        el = document.createElementNS(ns, "line");
+        Object.entries({ x1: n.x, y1: n.y, x2: n.x + n.w, y2: n.y + n.h }).forEach(([k, v]) => el.setAttribute(k, v));
+      } else {
+        el = document.createElementNS(ns, "rect");
+        Object.entries({ x: n.x, y: n.y, width: n.w, height: n.h, rx: n.kind === "roundRect" ? 12 : 0 }).forEach(([k, v]) => el.setAttribute(k, v));
+      }
+      el.setAttribute("fill", n.fill && n.fill !== "none" ? n.fill : "none");
+      if (n.stroke && n.stroke !== "none") { el.setAttribute("stroke", n.stroke); el.setAttribute("stroke-width", n.strokeW || 1.5); }
+      if (n.shadow) el.setAttribute("filter", "url(#softShadow)");
+      g.append(el);
+
+      if (n.text) {
+        const tx=document.createElementNS(ns,"text"), lh=n.fontSize*1.3;
+        const px=n.align==="l"?n.x+18:n.x+n.w/2;
+        Object.entries({x:px,"font-size":n.fontSize,"font-family":FONT,fill:n.textColor,"text-anchor":n.align==="l"?"start":"middle","font-weight":n.bold?700:400}).forEach(([k,v])=>tx.setAttribute(k,v));
+        n.lines.forEach((line,i)=>{const t=document.createElementNS(ns,"tspan");t.setAttribute("x",px);t.setAttribute("y",n.y+(n.h-n.lines.length*lh)/2+i*lh+n.fontSize);t.textContent=line;tx.append(t);});
+        g.append(tx);
+      }
+      svg.append(g);
+    });
+    $("previewCaption").textContent = `✨ 인포그래픽 모드 · ${model.rule.name} (${model.nodes.length}개 도형)`;
+  } else {
+    const bg = document.createElementNS(ns, "rect");
+    Object.entries({ width: 1280, height: 720, fill: s.bgColor || "#FFFFFF" }).forEach(([k, v]) => bg.setAttribute(k, v));
+    svg.append(bg);
+    const sx = 1280 / slideSize.cx, sy = 720 / slideSize.cy;
+    s.shapes.forEach(sh => {
+      const x = sh.geom.x * sx, y = sh.geom.y * sy, w = sh.geom.cx * sx, h = sh.geom.cy * sy;
+      if (w <= 0 || h <= 0) return;
+      const g = document.createElementNS(ns, "g");
+      g.setAttribute("class", "anim-node");
+      g.dataset.sid = sh.id; const st = getAnimStyleForId(sh.id, tlItems);
+      if (st) g.setAttribute("style", st);
+      if (sh.type === "pic" && sh.imageUrl) {
+        const img = document.createElementNS(ns, "image");
+        Object.entries({ href: sh.imageUrl, x, y, width: w, height: h, preserveAspectRatio: "xMidYMid slice" }).forEach(([k, v]) => img.setAttribute(k, v));
+        g.append(img);
+      } else if (sh.shapeKind === "ellipse") {
+        const el = document.createElementNS(ns, "ellipse");
+        Object.entries({ cx: x + w / 2, cy: y + h / 2, rx: w / 2, ry: h / 2, fill: sh.fill || "none", stroke: sh.stroke, "stroke-width": 1.2 }).forEach(([k, v]) => el.setAttribute(k, v));
+        g.append(el);
+      } else if (sh.type === "cxnSp") {
+        const ln = document.createElementNS(ns, "line");
+        Object.entries({ x1: x, y1: y, x2: x + w, y2: y + h, stroke: sh.stroke || "#64748b", "stroke-width": 2 }).forEach(([k, v]) => ln.setAttribute(k, v));
+        g.append(ln);
+      } else {
+        const r = document.createElementNS(ns, "rect");
+        Object.entries({ x, y, width: w, height: h, rx: sh.shapeKind === "roundRect" ? 12 : 3, fill: sh.fill || "none", stroke: sh.stroke, "stroke-width": 1 }).forEach(([k, v]) => r.setAttribute(k, v));
+        g.append(r);
+      }
+      if (sh.hasText && h > 14 && w > 24) {
+        const fs = Math.max(8, sh.fontSize * 12700 * 1280 / slideSize.cx);
+        const lines = wrapLines(sh.text, w - 18, fs).slice(0, Math.max(1, Math.floor((h - 8) / (fs * 1.25))));
+        const tx = document.createElementNS(ns, "text");
+        const anchor = sh.align === "ctr" ? "middle" : (sh.align === "r" ? "end" : "start");
+        const txX = sh.align === "ctr" ? x + w / 2 : (sh.align === "r" ? x + w - 10 : x + 10);
+        tx.setAttribute("x", txX); tx.setAttribute("y", y + fs + 6); tx.setAttribute("font-size", fs); tx.setAttribute("fill", sh.textColor || "#0f172a"); tx.setAttribute("text-anchor", anchor);
+        lines.forEach((ln, li) => { const ts = document.createElementNS(ns, "tspan"); ts.setAttribute("x", txX); if (li > 0) ts.setAttribute("dy", fs * 1.25); ts.textContent = ln; tx.append(ts); });
+        g.append(tx);
+      }
+      svg.append(g);
+    });
+    $("previewCaption").textContent = `SLIDE ${idx + 1} · ` + (previewMode === "infographic" ? blockReason(s, buildInfographicModel(s, idx)) : "원본");
+  }
+}
+
+function renderThumbnails() {
+  const host = $("results"); host.innerHTML = "";
+  slides.forEach((s, i) => {
+    const item = document.createElement("div");
+    item.className = "thumb-item" + (i === selected ? " active" : "");
+    item.onclick = () => { selected = i; isPlaying = false; renderThumbnails(); renderAll(); };
+    const rule = getEffectiveRule(s);
+    item.innerHTML = `
+      <div class="thumb-head"><span>SLIDE ${i + 1}</span><span class="thumb-tag ${s.overrideCategory ? "manual" : ""}">${rule.name}</span></div>
+      <div class="thumb-mini" style="background:${s.bgColor};display:grid;place-items:center;font-size:10px;color:#64748b;padding:4px;text-align:center;">${(s.text || "시각 자료").slice(0, 28)}</div>
+      <div class="thumb-snip">신뢰도 ${s.cls.confidence}% · 객체 ${s.shapes.length}${s.timing ? " · 기존 애니" : ""}</div>
+    `;
+    host.append(item);
+  });
+}
+
+function renderInspector(s) {
+  const rule = getEffectiveRule(s);
+  $("overrideSelect").value = s.overrideCategory || "";
+  $("confBadge").textContent = `${s.cls.confidence}%`;
+  $("recFx").textContent = rule.fx;
+  $("recAnim").textContent = rule.defaultAnim.toUpperCase();
+  $("candList").innerHTML = s.cls.alternatives.length
+    ? s.cls.alternatives.map((c, i) => `<span class="chip ${i === 0 ? "top" : ""}">${i + 1}위 ${c.name} (${c.score})</span>`).join("")
+    : `<span style="font-size:10px;color:#94a3b8;">기본 열거형</span>`;
+  const sigs = [...s.cls.kwHits.map(k => `<span class="chip">${k}</span>`), ...s.cls.stHits.map(k => `<span class="chip struct">${k}</span>`)];
+  $("signalList").innerHTML = sigs.length ? sigs.join("") : `<span style="font-size:10px;color:#94a3b8;">뚜렷한 키워드 없음</span>`;
+  $("statObjs").textContent = s.shapes.length;
+  $("statTexts").textContent = s.shapes.filter(x => x.hasText).length;
+  $("statPics").textContent = s.shapes.filter(x => x.type === "pic").length;
+  $("statTiming").textContent = s.timing ? "있음" : "없음";
+  $("statBg").textContent = s.bgColor;
+}
+
+function renderTimeline(s, tlItems) {
+  const body = $("timelineBody");
+  const activeCount = tlItems.filter(it => it.enabled).length;
+  $("tlSummary").textContent = `${activeCount}/${tlItems.length}개 활성`;
+  const maxEnd = Math.max(6, Math.ceil(Math.max(0, ...tlItems.map(it => it.delay + it.duration)) + 0.5));
+  $("tlMaxSec").textContent = `${maxEnd}s`;
+
+  if (!tlItems.length) {
+    body.innerHTML = `<div style="padding:18px;text-align:center;font-size:12px;color:#64748b;">애니메이션 대상 객체가 없습니다.</div>`;
+    return;
+  }
+
+  let html = `<div class="tl-row tl-head"><div>표시</div><div>순서</div><div>대상 객체</div><div>효과</div><div>지연(s)</div><div>재생(s)</div><div>타임라인 (0s ~ ${maxEnd}s)</div></div>`;
+  tlItems.forEach((it, i) => {
+    const leftPct = Math.min(98, (it.delay / maxEnd) * 100);
+    const widthPct = Math.max(3, Math.min(100 - leftPct, (it.duration / maxEnd) * 100));
+    const opts = ANIM_OPTIONS.map(o => `<option value="${o.val}" ${it.anim === o.val ? "selected" : ""}>${o.label}</option>`).join("");
+    html += `
+      <div class="tl-row" data-idx="${i}">
+        <div><input type="checkbox" class="tl-chk" ${it.enabled ? "checked" : ""}></div>
+        <div class="order-btns">
+          <button type="button" class="tl-up" ${i === 0 ? "disabled" : ""}>▲</button>
+          <button type="button" class="tl-dn" ${i === tlItems.length - 1 ? "disabled" : ""}>▼</button>
+        </div>
+        <div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600;" title="${it.label}">${it.label}</div>
+        <div><select class="tl-anim" style="width:100%;padding:3px;">${opts}</select></div>
+        <div><input type="number" class="num-inp tl-delay" step="0.1" min="0" max="30" value="${it.delay}"></div>
+        <div><input type="number" class="num-inp tl-dur" step="0.1" min="0.1" max="10" value="${it.duration}"></div>
+        <div class="tl-track">
+          <div class="tl-bar fx-${it.anim} ${it.enabled ? "" : "disabled"}" style="left:${leftPct}%;width:${widthPct}%;">${it.delay.toFixed(1)}s–${(it.delay + it.duration).toFixed(1)}s</div>
+        </div>
+      </div>
+    `;
+  });
+  body.innerHTML = html;
+
+  body.querySelectorAll(".tl-row[data-idx]").forEach(row => {
+    const i = Number(row.dataset.idx);
+    row.querySelector(".tl-chk").onchange = e => { tlItems[i].enabled = e.target.checked; renderTimeline(s, tlItems); };
+    row.querySelector(".tl-anim").onchange = e => { tlItems[i].anim = e.target.value; renderTimeline(s, tlItems); };
+    row.querySelector(".tl-delay").onchange = e => { tlItems[i].delay = Math.max(0, Number(e.target.value) || 0); renderTimeline(s, tlItems); };
+    row.querySelector(".tl-dur").onchange = e => { tlItems[i].duration = Math.max(0.1, Number(e.target.value) || 0.5); renderTimeline(s, tlItems); };
+    row.querySelector(".tl-up").onclick = () => { if (i > 0) { [tlItems[i - 1], tlItems[i]] = [tlItems[i], tlItems[i - 1]]; renderTimeline(s, tlItems); } };
+    row.querySelector(".tl-dn").onclick = () => { if (i < tlItems.length - 1) { [tlItems[i + 1], tlItems[i]] = [tlItems[i], tlItems[i + 1]]; renderTimeline(s, tlItems); } };
+  });
+}
+
+function renderAll() {
+  const s = slides[selected];
+  if (!s) return;
+  const tlItems = ensureTimeline(s, selected);
+  renderInspector(s);
+  renderSvgPreview($("preview"), s, selected, tlItems);
+  renderTimeline(s, tlItems);
+}
+
+// =========================================================
+// 7. Export DrawingML & PresentationML <p:timing>
+// =========================================================
+function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;"); }
+function hexNoHash(c) { return (c || "FFFFFF").replace("#", "").toUpperCase(); }
+function pxToEmuX(px) { return Math.round((px / 1280) * slideSize.cx); }
+function pxToEmuY(py) { return Math.round((py / 720) * slideSize.cy); }
+
+function compat(tl){
+  if(!$("gslides").checked)return tl;
+  const map={wipe:"flyL",wheel:"zoom",split:"fade"};
+  return (tl||[]).map(i=>({...i,anim:map[i.anim]||i.anim}));
+}
+function buildTimelineTimingXml(tlItems){
+  tlItems=compat(tlItems);
+  const act=(tlItems||[]).filter(i=>i.enabled&&i.targetIds.length).sort((a,b)=>a.delay-b.delay);
+  if(!act.length)return"";
+  let id=3; const bld=[];
+  const tg=s=>`<p:tgtEl><p:spTgt spid="${esc(s)}"/></p:tgtEl>`;
+  const prop=(s,d,name,from,to)=>`<p:anim calcmode="lin" valueType="num"><p:cBhvr additive="base"><p:cTn id="${id++}" dur="${d}" fill="hold"/>${tg(s)}<p:attrNameLst><p:attrName>${name}</p:attrName></p:attrNameLst></p:cBhvr><p:tavLst><p:tav tm="0"><p:val>${from}</p:val></p:tav><p:tav tm="100000"><p:val><p:strVal val="#${name}"/></p:val></p:tav></p:tavLst></p:anim>`;
+  const PRE={fade:[10,0],fly:[2,4],flyL:[2,8],zoom:[23,16],wipe:[22,8],wheel:[21,1],split:[16,21]};
+  const FILT={fade:"fade",wipe:"wipe(left)",wheel:"wheel(1)",split:"barn(inVertical)"};
+  const pars=act.map((it,k)=>it.targetIds.map((sp,j)=>{
+    const d=Math.round(Math.max(.1,it.duration)*1000),[pid,sub]=PRE[it.anim]||PRE.fade,outer=id++;
+    bld.push(sp);
+    let body=`<p:set><p:cBhvr><p:cTn id="${id++}" dur="1" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst></p:cTn>${tg(sp)}<p:attrNameLst><p:attrName>style.visibility</p:attrName></p:attrNameLst></p:cBhvr><p:to><p:strVal val="visible"/></p:to></p:set>`;
+    if(it.anim==="flyL")body+=prop(sp,d,"ppt_x",'<p:strVal val="0-#ppt_w/2"/>')+prop(sp,d,"ppt_y",'<p:strVal val="#ppt_y"/>');
+    else if(it.anim==="fly")body+=prop(sp,d,"ppt_x",'<p:strVal val="#ppt_x"/>')+prop(sp,d,"ppt_y",'<p:strVal val="1+#ppt_h/2"/>');
+    else if(it.anim==="zoom")body+=prop(sp,d,"ppt_w",'<p:fltVal val="0"/>')+prop(sp,d,"ppt_h",'<p:fltVal val="0"/>');
+    else body+=`<p:animEffect transition="in" filter="${FILT[it.anim]||"fade"}"><p:cBhvr><p:cTn id="${id++}" dur="${d}"/>${tg(sp)}</p:cBhvr></p:animEffect>`;
+    return`<p:par><p:cTn id="${outer}" presetID="${pid}" presetClass="entr" presetSubtype="${sub}" fill="hold" grpId="0" nodeType="${k===0&&j===0?"afterEffect":"withEffect"}"><p:stCondLst><p:cond delay="${Math.round(it.delay*1000)}"/></p:stCondLst><p:childTnLst>${body}</p:childTnLst></p:cTn></p:par>`;
+  }).join("")).join("");
+  const a=id++,b=id++;
+  return`<p:timing><p:tnLst><p:par><p:cTn id="1" dur="indefinite" restart="never" nodeType="tmRoot"><p:childTnLst><p:seq concurrent="1" nextAc="seek"><p:cTn id="2" dur="indefinite" nodeType="mainSeq"><p:childTnLst><p:par><p:cTn id="${a}" fill="hold"><p:stCondLst><p:cond delay="indefinite"/><p:cond evt="onBegin" delay="0"><p:tn val="2"/></p:cond></p:stCondLst><p:childTnLst><p:par><p:cTn id="${b}" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst>${pars}</p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn><p:prevCondLst><p:cond evt="onPrev" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:prevCondLst><p:nextCondLst><p:cond evt="onNext" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:nextCondLst></p:seq></p:childTnLst></p:cTn></p:par></p:tnLst></p:timing>`;
+}
+
+function buildDrawingMLSlide(model, tlItems) {
+  const shapesXml = model.nodes.map(n => {
+    if (n.kind === "media") return mediaXml(n);
+    const x = pxToEmuX(n.x), y = pxToEmuY(n.y);
+    const cx = Math.max(1000, pxToEmuX(Math.abs(n.w || 1)));
+    const cy = Math.max(1000, pxToEmuY(Math.abs(n.h || 1)));
+    const fillXml = (n.fill && n.fill !== "none") ? `<a:solidFill><a:srgbClr val="${hexNoHash(n.fill)}"/></a:solidFill>` : `<a:noFill/>`;
+    const lnXml = (n.stroke && n.stroke !== "none") ? `<a:ln w="${Math.round((n.strokeW || 1) * 12700)}"><a:solidFill><a:srgbClr val="${hexNoHash(n.stroke)}"/></a:solidFill></a:ln>` : `<a:ln><a:noFill/></a:ln>`;
+    if (n.kind === "line") {
+      return `<p:cxnSp><p:nvCxnSpPr><p:cNvPr id="${n.id}" name="Line ${n.id}"/><p:cNvCxnSpPr/><p:nvPr/></p:nvCxnSpPr><p:spPr><a:xfrm><a:off x="${x}" y="${y}"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="line"><a:avLst/></a:prstGeom>${lnXml}</p:spPr></p:cxnSp>`;
+    }
+    const prst = { rect: "rect", roundRect: "roundRect", ellipse: "ellipse", diamond: "diamond", chevron: "chevron" }[n.kind] || "rect";
+    const align = n.align === "l" ? "l" : (n.align === "r" ? "r" : "ctr");
+    const sz = Math.round((n.fontSize || 16) * slideSize.cx / 1280 / 127);
+    const paras = (n.lines || []).map(line => `<a:p><a:pPr algn="${align}"/><a:r><a:rPr lang="ko-KR" sz="${sz}" b="${n.bold ? 1 : 0}"><a:solidFill><a:srgbClr val="${hexNoHash(n.textColor)}"/></a:solidFill><a:latin typeface="맑은 고딕"/><a:ea typeface="맑은 고딕"/></a:rPr><a:t>${esc(line)}</a:t></a:r></a:p>`).join("");
+    const av = n.kind === "roundRect" ? `<a:gd name="adj" fmla="val ${Math.round(1200000 / Math.min(n.w, n.h))}"/>` : "";
+    const ins = pxToEmuX(n.align === "l" ? 18 : 6);
+    return `<p:sp><p:nvSpPr><p:cNvPr id="${n.id}" name="Shape ${n.id}"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="${x}" y="${y}"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="${prst}"><a:avLst>${av}</a:avLst></a:prstGeom>${fillXml}${lnXml}</p:spPr><p:txBody><a:bodyPr wrap="square" anchor="ctr" lIns="${ins}" rIns="${ins}" tIns="0" bIns="0"><a:normAutofit/></a:bodyPr><a:lstStyle/>${paras || "<a:p/>"}</p:txBody></p:sp>`;
+  }).join("");
+
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<p:sld xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main">
+  <p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>${shapesXml}</p:spTree></p:cSld>
+  <p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>
+  ${buildTimelineTimingXml(tlItems)}
+</p:sld>`;
+}
+
+async function exportDeck() {
+  if (!zip || !sourceFile) return;
+  $("process").disabled = true;
+  $("exportStatus").textContent = "수정본 PPTX 생성 중…";
+  try {
+    const mode = $("exportMode").value, scope = $("scope").value;
+    let edited = 0, skipped = 0;
+    for (let i = 0; i < slides.length; i++) {
+      if (scope === "selected" && i !== selected) continue;
+      const s = slides[i];
+      const real = modeFor(s, i, mode);
+      const tlItems = ensureTimeline(s, i, real);
+
+      if (real === "infographic") {
+        zip.file(s.path, buildDrawingMLSlide(buildInfographicModel(s, i), tlItems));
+        edited++;
+      } else {
+        if (s.timing && $("protectAnimated").checked) { skipped++; continue; }
+        let raw = s.raw.replace(/<p:timing\b[\s\S]*?<\/p:timing>/, "");
+        let close = raw.lastIndexOf("<p:extLst");
+        if (close < raw.lastIndexOf("</p:cSld>")) close = -1;
+        if (close < 0) close = raw.lastIndexOf("</p:sld>");
+        if (close < 0) { skipped++; continue; }
+        zip.file(s.path, raw.slice(0, close) + buildTimelineTimingXml(tlItems) + raw.slice(close));
+        edited++;
+      }
+    }
+    const blob = await zip.generateAsync({ type: "blob", mimeType: "application/vnd.openxmlformats-officedocument.presentationml.presentation", compression: "DEFLATE" });
+    const url = URL.createObjectURL(blob), a = document.createElement("a");
+    a.href = url; a.download = sourceFile.name.replace(/\.pptx$/i, "") + "-v4-enhanced.pptx";
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
+    $("exportStatus").textContent = `완료: ${edited}개 슬라이드 내보냄 · 건너뜀 ${skipped}개` + (skipped ? " (기존 애니메이션 보호)" : "");
+  } catch (e) {
+    $("exportStatus").textContent = "오류: " + e.message;
+  } finally {
+    $("process").disabled = false;
+  }
+}
+
+function downloadReport() {
+  const data = {
+    file: sourceFile?.name, generatedAt: new Date().toISOString(),
+    slides: slides.map((s, i) => ({
+      slide: i + 1, category: getEffectiveCategory(s), confidence: s.cls.confidence,
+      recommendedEffect: getEffectiveRule(s).fx, objectCount: s.shapes.length, text: s.text
+    }))
+  };
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+  const u = URL.createObjectURL(blob), a = document.createElement("a");
+  a.href = u; a.download = sourceFile.name.replace(/\.pptx$/i, "") + "-analysis-v4.json";
+  a.click(); setTimeout(() => URL.revokeObjectURL(u), 10000);
+}
+
+// =========================================================
+// 8. Event Wiring
+// =========================================================
+const drop = $("drop");
+drop.onclick = () => $("file").click();
+$("file").onchange = e => { if (e.target.files[0]) analyze(e.target.files[0]).catch(err => $("fileInfo").textContent = "오류: " + err.message); };
+drop.addEventListener("dragover", e => { e.preventDefault(); drop.classList.add("drag"); });
+drop.addEventListener("dragleave", () => drop.classList.remove("drag"));
+drop.addEventListener("drop", e => {
+  e.preventDefault(); drop.classList.remove("drag");
+  const f = e.dataTransfer.files[0];
+  if (f && /\.pptx$/i.test(f.name)) analyze(f).catch(err => $("fileInfo").textContent = "오류: " + err.message);
+  else $("fileInfo").textContent = "PPTX 파일만 지원합니다.";
+});
+
+document.querySelectorAll(".mode-btn").forEach(btn => {
+  btn.onclick = () => {
+    document.querySelectorAll(".mode-btn").forEach(b => b.classList.remove("active", "info-active"));
+    btn.classList.add(btn.dataset.mode === "infographic" ? "info-active" : "active");
+    previewMode = btn.dataset.mode;
+    isPlaying = false;
+    renderAll();
+  };
+});
+
+$("overrideSelect").onchange = e => {
+  if (!slides[selected]) return;
+  slides[selected].overrideCategory = e.target.value || null;
+  slides[selected].timeline.infographic = null;
+  isPlaying = false;
+  renderThumbnails(); renderAll();
+};
+$("exportMode").onchange = () => document.querySelector(`.mode-btn[data-mode="${$("exportMode").value === "preserve" ? "original" : "infographic"}"]`).click();
+$("gslides").onchange = () => { isPlaying = false; renderAll(); };
+$("themeColor").onchange = () => { if (slides[selected]) { isPlaying = false; renderAll(); } };
+$("skipTitle").onchange = () => { if (slides[selected]) { slides[selected].timeline.original = null; renderAll(); } };
+
+$("playAnim").onclick = () => {
+  if (!slides[selected]) return;
+  isPlaying = false;
+  renderSvgPreview($("preview"), slides[selected], selected, ensureTimeline(slides[selected], selected));
+  requestAnimationFrame(() => {
+    isPlaying = true;
+    renderSvgPreview($("preview"), slides[selected], selected, ensureTimeline(slides[selected], selected));
+  });
+};
+$("resetAnim").onclick = () => {
+  isPlaying = false;
+  if (slides[selected]) renderSvgPreview($("preview"), slides[selected], selected, ensureTimeline(slides[selected], selected));
+};
+$("autoArrangeTl").onclick = () => {
+  if (!slides[selected]) return;
+  const tl = ensureTimeline(slides[selected], selected);
+  let t = 0;
+  tl.forEach(it => { if (it.enabled) { it.delay = Number(t.toFixed(2)); t += 0.45; } });
+  renderTimeline(slides[selected], tl);
+};
+
+$("process").onclick = exportDeck;
+[["l","--lw",".sidebar",1,0,160,420],["r","--rw",".inspector",-1,0,220,520],["b","--bh",".timeline-panel",0,-1,80,600]].forEach(([c,v,sel,dx,dy,min,max])=>{
+  const h=document.createElement("div"), root=document.querySelector(".studio");
+  h.className="split "+c; h.title="드래그: 크기 조절 · 더블클릭: 기본값";
+  h.onpointerdown=e=>{
+    e.preventDefault();
+    const box=document.querySelector(sel).getBoundingClientRect(), start=dx?box.width:box.height, x=e.clientX, y=e.clientY;
+    const move=m=>root.style.setProperty(v,Math.max(min,Math.min(max,start+dx*(m.clientX-x)+dy*(m.clientY-y)))+"px");
+    const end=()=>{removeEventListener("pointermove",move);removeEventListener("pointerup",end);removeEventListener("pointercancel",end);};
+    addEventListener("pointermove",move);addEventListener("pointerup",end);addEventListener("pointercancel",end);
+  };
+  h.ondblclick=()=>root.style.removeProperty(v);
+  root.append(h);
+});
+
+// ===== v6: 원본 레이아웃 유지 · 팔레트 · 일관 효과 =====
+let PAL=[], clickStep=-1, fxMap={}, seed=0;
+const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+const lum=h=>{const[r,g,b]=rgb(h).map(v=>(v/=255)<=.03928?v/12.92:((v+.055)/1.055)**2.4);return .2126*r+.7152*g+.0722*b;};
+const ratio=(a,b)=>(Math.max(lum(a),lum(b))+.05)/(Math.min(lum(a),lum(b))+.05);
+function hsl(h,s,l){const f=n=>{const k=(n+h/30)%12;return Math.round(255*(l-s*Math.min(l,1-l)*Math.max(-1,Math.min(k-3,9-k,1)))).toString(16).padStart(2,"0");};return("#"+f(0)+f(8)+f(4)).toUpperCase();}
+function hue(h){const[r,g,b]=rgb(h).map(v=>v/255),M=Math.max(r,g,b),d=M-Math.min(r,g,b);if(d<.08)return null;return(60*(M===r?(g-b)/d:M===g?2+(b-r)/d:4+(r-g)/d)+360)%360;}
+function makePalette(bg){
+  const h=((hue(bg)??hue(SCHEME_MAP.accent1)??220)+seed*67)%360, dark=lum(bg)<.25;
+  const ink=dark?hsl(h,.7,.92):hsl(h,.8,.22), sub=dark?hsl(h,.4,.78):hsl(h,.45,.36);
+  const acc=[0,28,-32,180,208].map(d=>hsl((h+d+360)%360,.65,dark?.64:.4));
+  const soft=[0,28,180].map(d=>hsl((h+d+360)%360,.75,dark?.24:.84));
+  return[ink,sub,...acc,...soft];
+}
+const sig=x=>[x.type,x.shapeKind,Math.round(x.geom.cx/slideSize.cx*20),Math.round(x.geom.cy/slideSize.cy*20),x.hasText?Math.round(x.fontSize/2):0].join("|");
+const inside=(a,b)=>{const x=a.geom.x+a.geom.cx/2,y=a.geom.y+a.geom.cy/2;return x>b.geom.x&&x<b.geom.x+b.geom.cx&&y>b.geom.y&&y<b.geom.y+b.geom.cy&&a.geom.cx*a.geom.cy<b.geom.cx*b.geom.cy*1.02;};
+const full=x=>x.geom.cx*x.geom.cy>slideSize.cx*slideSize.cy*.7;
+const A="http://schemas.openxmlformats.org/drawingml/2006/main";
+function setFill(parent,color,after){
+  const d=parent.ownerDocument;
+  [...parent.children].filter(c=>["noFill","solidFill","gradFill","pattFill","blipFill","grpFill"].includes(c.localName)).forEach(c=>c.remove());
+  const f=d.createElementNS(A,"a:solidFill"),v=d.createElementNS(A,"a:srgbClr");v.setAttribute("val",color.slice(1));f.append(v);
+  parent.insertBefore(f,[...parent.children].find(c=>!after.includes(c.localName))||null);
+}
+function recolor(shapes,bg,colorOf){
+  const acc=PAL.slice(2,7), soft=PAL.slice(7);
+  const paint=(el,c)=>[...el.getElementsByTagNameNS(A,"r"),...el.getElementsByTagNameNS(A,"fld")].forEach(r=>{
+    let p=directChild(r,"rPr"); if(!p){p=r.ownerDocument.createElementNS(A,"a:rPr");r.prepend(p);}
+    setFill(p,c,["ln"]);
+  });
+  const readable=back=>ratio(PAL[0],back)>=4.5?PAL[0]:ratio("#FFFFFF",back)>ratio("#111111",back)?"#FFFFFF":"#111111";
+  const line=(el,c)=>{const ln=el&&directChild(el,"ln");if(ln&&!directChild(ln,"noFill"))setFill(ln,c,[]);};
+  shapes.forEach((x,i)=>{
+    if(x.type==="cxnSp"){const sp=directChild(x.el,"spPr");let ln=directChild(sp,"ln");if(!ln){ln=sp.ownerDocument.createElementNS(A,"a:ln");sp.append(ln);}setFill(ln,acc[0],[]);return;}
+    if(x.subType==="table"){
+      [...x.el.getElementsByTagNameNS(A,"tr")].forEach((tr,ri)=>[...tr.getElementsByTagNameNS(A,"tc")].forEach(tc=>{
+        let pr=directChild(tc,"tcPr");if(!pr){pr=tc.ownerDocument.createElementNS(A,"a:tcPr");tc.append(pr);}
+        const c=ri===0?acc[0]:ri%2?soft[0]:bg;
+        setFill(pr,c,["lnL","lnR","lnT","lnB","lnTlToBr","lnBlToTr","cell3D"]);paint(tc,readable(c));
+      }));return;
+    }
+    if(x.type!=="sp")return;
+    const spPr=directChild(x.el,"spPr"); if(!spPr)return;
+    const styled=directChild(x.el,"style")&&!directChild(spPr,"noFill");
+    if(!directChild(spPr,"blipFill")&&(x.fill!=="none"||styled||directChild(spPr,"gradFill")||directChild(spPr,"grpFill"))){
+      const k=sig(x); if(!colorOf[k])colorOf[k]=acc[Object.keys(colorOf).length%acc.length];
+      x.newFill=full(x)?bg:(x.fill!=="none"&&ratio(x.fill,"#FFFFFF")<1.25?soft[seed%3]:colorOf[k]);
+      setFill(spPr,x.newFill,["xfrm","custGeom","prstGeom"]);
+    }
+    line(spPr,colorOf[sig(x)]||acc[0]);
+    if(!x.hasText)return;
+    const under=x.newFill?x:shapes.slice(0,i).reverse().find(o=>inside(x,o)&&(o.newFill||o.type==="pic"));
+    if(under&&under.type==="pic")return;
+    const back=under?under.newFill:bg;
+    let c=x.isTitle&&!under&&ratio(PAL[2],back)>=4.5?PAL[2]:PAL[0];
+    if(ratio(c,back)<4.5)c=ratio("#FFFFFF",back)>ratio("#111111",back)?"#FFFFFF":PAL.find(p=>ratio(p,back)>=4.5)||"#111111";
+    paint(x.el,c);
+  });
+}
+async function relTarget(path,type){
+  const f=zip.file(path.replace(/([^/]+)$/,"_rels/$1.rels")); if(!f)return null;
+  const r=[...xml(await f.async("string")).getElementsByTagNameNS("*","Relationship")].find(r=>r.getAttribute("Type").endsWith(type));
+  return r?"ppt/"+r.getAttribute("Target").replace(/^(\.\.\/|\/ppt\/)/,""):null;
+}
+async function inherit(s){
+  const lay=await relTarget(s.path,"/slideLayout"), mas=lay&&await relTarget(lay,"/slideMaster");
+  const docs=[]; for(const p of[lay,mas]) if(p&&zip.file(p))docs.push(xml(await zip.file(p).async("string")));
+  const own=xml(s.raw);
+  s.bgColor=[own,...docs].map(d=>getSlideBg(d)).find((c,i)=>[own,...docs][i].getElementsByTagNameNS("*","bg")[0])||"#FFFFFF";
+  s.media=await parseRels(s.path);
+  s.holders=docs.flatMap(d=>[...d.getElementsByTagNameNS("*","sp")]).map(sp=>({ph:sp.getElementsByTagNameNS("*","ph")[0],xf:sp.getElementsByTagNameNS("*","xfrm")[0],sz:+(sp.getElementsByTagNameNS("*","defRPr")[0]?.getAttribute("sz")||0)/100})).filter(h=>h.ph&&h.xf);
+}
+function parseDoc(s,doc){
+  const out=[];
+  parseSpTree(doc.getElementsByTagNameNS("*","spTree")[0],s.media,{x:0,y:0,chX:0,chY:0,sx:1,sy:1},out);
+  out.forEach(x=>{
+    const ph=x.el.getElementsByTagNameNS("*","ph")[0];
+    if(ph&&!x.geom.cx){
+      const t=ph.getAttribute("type"),i=ph.getAttribute("idx");
+      const h=s.holders.find(h=>i&&h.ph.getAttribute("idx")===i)||s.holders.find(h=>(h.ph.getAttribute("type")||"body").replace("ctrT","t")===(t||"body").replace("ctrT","t"));
+      if(h){const o=directChild(h.xf,"off"),e=directChild(h.xf,"ext");x.geom={x:+o.getAttribute("x"),y:+o.getAttribute("y"),cx:+e.getAttribute("cx"),cy:+e.getAttribute("cy")};}
+      if(!x.el.querySelector("[sz]"))x.fontSize=h?.sz||(t?.includes("itle")?40:24);
+    }
+    x.isTitle=!!x.ph?.includes("itle");
+    if(x.lines.length)x.text=x.lines.join("\n");
+    let g=x.el; while(g.parentNode?.localName==="grpSp")g=g.parentNode;
+    x.target=g===x.el?x.id:g.getElementsByTagNameNS("*","cNvPr")[0].getAttribute("id");
+  });
+  if(!out.some(x=>x.isTitle)){const t=out.filter(x=>x.hasText).sort((a,b)=>b.fontSize-a.fontSize);if(t[0]&&t[0].geom.y<slideSize.cy*.25&&t[1]&&t[0].fontSize>t[1].fontSize)t[0].isTitle=true;}
+  return out;
+}
+function prepare(){
+  const colorOf={}; fxMap={};
+  slides.forEach(s=>{
+    PAL=makePalette(slides[0].bgColor);
+    const doc=xml(s.raw); s.shapes=parseDoc(s,doc);
+    if($("recolor").checked)recolor(s.shapes,s.bgColor,colorOf);
+    s.shapes.forEach(x=>{
+      const o=s.col?.[x.id]; if(!o||x.type!=="sp")return;
+      if(o.box)setFill(directChild(x.el,"spPr"),o.box,["xfrm","custGeom","prstGeom"]);
+      if(o.text)[...x.el.getElementsByTagNameNS(A,"r"),...x.el.getElementsByTagNameNS(A,"fld")].forEach(r=>{
+        let pr=directChild(r,"rPr"); if(!pr){pr=r.ownerDocument.createElementNS(A,"a:rPr");r.prepend(pr);}
+        setFill(pr,o.text,["ln"]);
+      });
+    });
+    s.newXml=new XMLSerializer().serializeToString(doc); s.newShapes=parseDoc(s,xml(s.newXml));
+    s.timeline=null; s.ready=true;
+  });
+  $("swatches").innerHTML=PAL.map(c=>`<i title="${c}" style="width:20px;height:20px;border-radius:5px;background:${c};border:1px solid #cbd5e1"></i>`).join("");
+}
+function steps(s){
+  const list=s.shapes.filter(x=>!x.isTitle&&!full(x)&&!["dt","ftr","sldNum"].includes(x.ph)&&x.geom.cx+x.geom.cy>0);
+  const area=o=>o.geom.cx*o.geom.cy;
+  const cover=(a,b)=>{const w=Math.min(a.geom.x+a.geom.cx,b.geom.x+b.geom.cx)-Math.max(a.geom.x,b.geom.x),h=Math.min(a.geom.y+a.geom.cy,b.geom.y+b.geom.cy)-Math.max(a.geom.y,b.geom.y);return w>0&&h>0?w*h/(area(a)||1):0;};
+  const isBox=o=>o.type==="sp"&&!o.hasText&&area(o)<slideSize.cx*slideSize.cy*.5;
+  const titles=s.shapes.filter(x=>x.isTitle), key=new Map();
+  const boxOf=x=>list.filter(b=>b!==x&&isBox(b)&&s.shapes.indexOf(b)<s.shapes.indexOf(x)&&cover(x,b)>.6&&(x.hasText||area(x)<area(b)*.3)).sort((a,b)=>area(a)-area(b))[0];
+  const root=x=>{const b=boxOf(x);return b?root(b):x;};
+  list.filter(x=>!(isBox(x)&&titles.some(t=>cover(t,x)>.6))).forEach(x=>{
+    const r=root(x), k=r.target; 
+    if(!key.has(k))key.set(k,{head:r,items:[]});
+    key.get(k).items.push(x);
+  });
+  const groups=[...key.values()];
+  // 원본 그룹에 속한 객체는 항상 한 단계
+  for(let i=0;i<groups.length;i++)for(let j=groups.length-1;j>i;j--)
+    if(groups[j].items.some(a=>groups[i].items.some(b=>a.target===b.target)))groups[i].items.push(...groups.splice(j,1)[0].items);
+  const row=slideSize.cy*.05;
+  groups.sort((a,b)=>Math.abs(a.head.geom.y-b.head.geom.y)<row?a.head.geom.x-b.head.geom.x:a.head.geom.y-b.head.geom.y);
+  const aligned=(a,b)=>(Math.abs(a.y-b.y)<row&&Math.abs(a.cy-b.cy)<row)||(Math.abs(a.x-b.x)<row&&Math.abs(a.cx-b.cx)<row);
+  let t=0; const done=[];
+  return groups.map(g=>{
+    const h=g.head, k=sig(h), peer=done.find(d=>aligned(d.g,h.geom));
+    const anim=fxMap[k]||peer?.anim||(h.type==="pic"?"zoom":h.type==="sp"&&h.hasText&&h.fill==="none"?"fade":h.type==="sp"?"fly":"fade");
+    fxMap[k]=anim; done.push({g:h.geom,anim});
+    const text=g.items.map(x=>x.text).join(" ").trim(), item={key:h.id,targetIds:[...new Set(g.items.map(x=>x.target))],ids:g.items.map(x=>x.id),label:(text||h.name).slice(0,22),enabled:true,anim,duration:.6,delay:+t.toFixed(1)};
+    t+=.6+Math.max(.8,text.length/7); return item;
+  });
+}
+ensureTimeline=(s)=>{ if(!s.ready)return[]; if(!s.timeline)s.timeline=steps(s); return s.timeline; };
+modeFor=()=>"original";
+ANIM_OPTIONS.splice(3);ANIM_OPTIONS[1].label="아래에서 이동";ANIM_OPTIONS.push({val:"flyL",label:"왼쪽에서 이동"},{val:"none",label:"없음"});
+const live=tl=>(tl||[]).filter(t=>t.enabled&&t.anim!=="none");
+compat=t=>t;
+getAnimStyleForId=(id,tl)=>{
+  tl=live(tl); const i=tl.findIndex(t=>(t.ids||[]).includes(id));
+  if(i<0||(!isPlaying&&clickStep<0))return"";
+  const t=tl[i], kf={fade:"fxFade",fly:"fxFly",flyL:"fxFlyL",zoom:"fxZoom"}[t.anim];
+  if(clickStep>=0){ if(i>=clickStep)return"opacity:0"; if(i<clickStep-1)return""; return`animation:${kf} ${t.duration}s both`; }
+  return`animation:${kf} ${t.duration}s ${t.delay}s both`;
+};
+const baseDraw=drawSlide;
+drawSlide=(svg,s,i,tl)=>{
+  const o=s.shapes; if(s.ready&&previewMode==="infographic")s.shapes=s.newShapes;
+  try{baseDraw(svg,s,i,tl);}finally{s.shapes=o;}
+  $("previewCaption").textContent=`SLIDE ${i+1} · ${previewMode==="infographic"?"적용 결과":"원본"}${clickStep>=0?` · 화면 클릭 ${clickStep}/${live(tl).length}`:""}`;
+};
+buildTimelineTimingXml=tl=>{
+  const act=live(tl); if(!act.length)return"";
+  const auto=$("auto").checked; let id=3;
+  const tg=s=>`<p:tgtEl><p:spTgt spid="${s}"/></p:tgtEl>`;
+  const move=(s,d,n,from)=>`<p:anim calcmode="lin" valueType="num"><p:cBhvr additive="base"><p:cTn id="${id++}" dur="${d}" fill="hold"/>${tg(s)}<p:attrNameLst><p:attrName>${n}</p:attrName></p:attrNameLst></p:cBhvr><p:tavLst><p:tav tm="0"><p:val><p:strVal val="${from}"/></p:val></p:tav><p:tav tm="100000"><p:val><p:strVal val="#${n}"/></p:val></p:tav></p:tavLst></p:anim>`;
+  const effects=(it,delay,type)=>it.targetIds.map((s,j)=>{
+    const d=Math.round(it.duration*1000),[pid,sub]={fade:[10,0],fly:[2,4],flyL:[2,8],zoom:[23,16]}[it.anim], outer=id++;
+    let b=`<p:set><p:cBhvr><p:cTn id="${id++}" dur="1" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst></p:cTn>${tg(s)}<p:attrNameLst><p:attrName>style.visibility</p:attrName></p:attrNameLst></p:cBhvr><p:to><p:strVal val="visible"/></p:to></p:set>`;
+    if(it.anim==="fade")b+=`<p:animEffect transition="in" filter="fade"><p:cBhvr><p:cTn id="${id++}" dur="${d}"/>${tg(s)}</p:cBhvr></p:animEffect>`;
+    else if(it.anim==="zoom")b+=move(s,d,"ppt_w","0")+move(s,d,"ppt_h","0");
+    else b+=move(s,d,"ppt_x",it.anim==="flyL"?"0-#ppt_w/2":"#ppt_x")+move(s,d,"ppt_y",it.anim==="fly"?"1+#ppt_h/2":"#ppt_y");
+    return`<p:par><p:cTn id="${outer}" presetID="${pid}" presetClass="entr" presetSubtype="${sub}" fill="hold" nodeType="${j?"withEffect":type}"><p:stCondLst><p:cond delay="${delay}"/></p:stCondLst><p:childTnLst>${b}</p:childTnLst></p:cTn></p:par>`;
+  }).join("");
+  const click=body=>{const a=id++,b=id++;return`<p:par><p:cTn id="${a}" fill="hold"><p:stCondLst><p:cond delay="indefinite"/>${auto?'<p:cond evt="onBegin" delay="0"><p:tn val="2"/></p:cond>':""}</p:stCondLst><p:childTnLst><p:par><p:cTn id="${b}" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst>${body()}</p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par>`;};
+  const pars=auto?click(()=>act.map((t,i)=>effects(t,Math.round(t.delay*1000),i?"withEffect":"afterEffect")).join("")):act.map(t=>click(()=>effects(t,0,"clickEffect"))).join("");
+  return`<p:timing><p:tnLst><p:par><p:cTn id="1" dur="indefinite" restart="never" nodeType="tmRoot"><p:childTnLst><p:seq concurrent="1" nextAc="seek"><p:cTn id="2" dur="indefinite" nodeType="mainSeq"><p:childTnLst>${pars}</p:childTnLst></p:cTn><p:prevCondLst><p:cond evt="onPrev" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:prevCondLst><p:nextCondLst><p:cond evt="onNext" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:nextCondLst></p:seq></p:childTnLst></p:cTn></p:par></p:tnLst></p:timing>`;
+};
+const baseAnalyze=analyze;
+analyze=async file=>{
+  const z=await JSZip.loadAsync(file), th=z.file("ppt/theme/theme1.xml");
+  if(th){const cs=xml(await th.async("string")).getElementsByTagNameNS("*","clrScheme")[0];
+    [...(cs?.children||[])].forEach(c=>{const v=c.firstElementChild,h=v?.getAttribute("lastClr")||v?.getAttribute("val");if(h){SCHEME_MAP[c.localName]="#"+h;const m={dk1:"tx1",lt1:"bg1",dk2:"tx2",lt2:"bg2"}[c.localName];if(m)SCHEME_MAP[m]="#"+h;}});}
+  clickStep=-1; await baseAnalyze(file);
+  for(const s of slides)await inherit(s);
+  prepare(); renderThumbnails(); renderAll();
+};
+async function exportV6(){
+  $("process").disabled=true;
+  try{
+    let n=0,kept=0;
+    slides.forEach((s,i)=>{
+      if($("scope").value==="selected"&&i!==selected){zip.file(s.path,s.raw);return;}
+      let out=s.newXml;
+      if(s.timing&&$("protectAnimated").checked)kept++;
+      else{
+        out=out.replace(/<p:timing\b[\s\S]*?<\/p:timing>/,"");
+        let at=out.lastIndexOf("<p:extLst"); if(at<out.lastIndexOf("</p:cSld>"))at=out.lastIndexOf("</p:sld>");
+        out=out.slice(0,at)+buildTimelineTimingXml(ensureTimeline(s,i))+out.slice(at);
+      }
+      zip.file(s.path,out);n++;
+    });
+    const blob=await zip.generateAsync({type:"blob",compression:"DEFLATE",mimeType:"application/vnd.openxmlformats-officedocument.presentationml.presentation"});
+    const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=sourceFile.name.replace(/\.pptx$/i,"")+"-v6.pptx";
+    document.body.append(a);a.click();a.remove();
+    $("exportStatus").textContent=`완료: ${n}장 저장`+(kept?` (${kept}장은 기존 애니메이션 유지)`:"");
+  }catch(e){$("exportStatus").textContent="오류: "+e.message;}
+  $("process").disabled=false;
+}
+$("process").onclick=exportV6;
+const redraw=()=>slides[selected]&&renderSvgPreview($("preview"),slides[selected],selected,ensureTimeline(slides[selected]));
+$("playAnim").onclick=()=>{isPlaying=false;clickStep=-1;if(!$("auto").checked)clickStep=0;redraw();if($("auto").checked)requestAnimationFrame(()=>{isPlaying=true;redraw();});};
+$("resetAnim").onclick=()=>{isPlaying=false;clickStep=-1;redraw();};
+$("preview").onclick=()=>{if(clickStep<0)return;clickStep++;if(clickStep>live(ensureTimeline(slides[selected])).length)clickStep=-1;redraw();};
+$("results").addEventListener("click",()=>{clickStep=-1;redraw();},true);
+$("recolor").onchange=()=>{if(slides.length){prepare();renderAll();}};
+$("auto").onchange=$("resetAnim").onclick;
+let pick=null;
+function paintPick(color){
+  const s=slides[selected]; if(!s||pick===null){$("picked").textContent="먼저 미리보기에서 객체를 클릭하세요.";return;}
+  const part=document.querySelector('input[name=part]:checked').value;
+  let x=s.newShapes.find(o=>o.id===pick); if(!x)return;
+  if(part==="box"&&x.fill==="none")x=s.newShapes.slice(0,s.newShapes.indexOf(x)).reverse().find(o=>o.type==="sp"&&o.fill!=="none"&&inside(x,o))||x;
+  if(x.type!=="sp"){$("picked").textContent="그림·표·선은 직접 색을 바꿀 수 없어요.";return;}
+  s.col=s.col||{}; s.col[x.id]={...s.col[x.id],[part]:color.toUpperCase()};
+  const keep=slides.map(v=>v.timeline); prepare(); slides.forEach((v,i)=>v.timeline=keep[i]); renderAll();
+}
+$("swatches").onclick=e=>{if(e.target.title)paintPick(e.target.title);};
+$("free").onchange=e=>paintPick(e.target.value);
+$("preview").addEventListener("click",e=>{
+  if(clickStep>=0||previewMode!=="infographic")return;
+  const g=e.target.closest("g[data-sid]"); if(!g)return;
+  pick=g.dataset.sid;
+  const x=slides[selected]?.newShapes.find(o=>o.id===pick);
+  $("picked").textContent=`선택: ${(x?.text||x?.name||"객체").slice(0,20)} → 아래 색을 누르세요`;
+});
+$("results").addEventListener("click",()=>{pick=null;},true);
+$("shuffle").onclick=()=>{
+  if(!slides.length)return;
+  seed++; $("recolor").checked=true;
+  const keep=slides.map(x=>x.timeline); prepare(); slides.forEach((x,i)=>x.timeline=keep[i]); renderAll();
+};
+</script>
+</body>
+</html>
